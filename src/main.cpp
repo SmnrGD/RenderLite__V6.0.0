@@ -164,12 +164,12 @@ static void updateRestoreScript() {
 
     auto path = Mod::get()->getSaveDir() / "restore.ps1";
     {
-        std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        std::ofstream file(path.string(), std::ios::binary | std::ios::trunc);
         file << script;
     }
 
     if (!s_watcherStarted && !script.empty()) {
-        startWatcher(path);
+        startWatcher(std::filesystem::path(path.string()));
     }
 }
 
