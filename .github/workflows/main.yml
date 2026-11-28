@@ -32,7 +32,7 @@ jobs:
         uses: geode-sdk/build-geode-mod@main
         with:
           combine: true
-          sdk: v5.11.2
+          sdk: v6.0.0
 
   package:
     name: Package builds
