@@ -1,9 +1,14 @@
  # RenderLite Changelog
 
+# v1.5.0
+* Added Main thread priority and Disable priority boost
+* Added disk priority and memory priority for Background apps
+* Added Turn off Game DVR
+
 # v1.4.0
 * Removed Draw divide, Render FPS and Game logic FPS
 * Moved Fast loading to the Other section
-
+  
 # v1.3.2
 * Fixed the dark title bar only showing after switching to another window
 
@@ -32,4 +37,3 @@
 # v1.0.0
 * Initial release
 * Process priority, power throttling and timer resolution
-

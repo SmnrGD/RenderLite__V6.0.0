@@ -1,141 +1,176 @@
 {
-	"geode": "6.0.0",
-	"gd": {
-		"win": "2.2091"
-	},
-	"id": "kayttaja.renderlite",
-	"name": "RenderLite",
-	"version": "v2.0.0",
-	"developer": "SmnrGD",
-	"description": "Performance toolkit for Geometry Dash: process priority, power plan, fast loading and more.",
-	"repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
-	"tags": [
-		"performance",
-		"utility",
-		"universal"
-	],
-	"settings": {
-		"title-performance": {
-			"type": "title",
-			"name": "Performance"
-		},
-		"priority-level": {
-			"name": "Process priority",
-			"description": "How much CPU time Windows gives the game.\n\nStrongest: High.\nOptions: Normal (default), Above normal (medium), High (strongest).",
-			"type": "string",
-			"default": "High",
-			"one-of": [
-				"Normal",
-				"Above normal",
-				"High"
-			]
-		},
-		"throttling-mode": {
-			"name": "Power throttling",
-			"description": "Stops Windows from slowing the game down to save power. Most useful on laptops.\n\nStrongest: CPU and timer throttling off.\nOptions: Windows default (no change), CPU throttling off (medium), CPU and timer throttling off (strongest).",
-			"type": "string",
-			"default": "CPU and timer throttling off",
-			"one-of": [
-				"Windows default",
-				"CPU throttling off",
-				"CPU and timer throttling off"
-			]
-		},
-		"timer-resolution": {
-			"name": "Timer resolution",
-			"description": "How precisely Windows times frames, which can make frame pacing more even.\n\nStrongest: 1 ms.\nOptions: Windows default (about 15 ms), 2 ms (medium), 1 ms (strongest).",
-			"type": "string",
-			"default": "1 ms",
-			"one-of": [
-				"Windows default",
-				"2 ms",
-				"1 ms"
-			]
-		},
-		"power-plan": {
-			"name": "Power plan",
-			"description": "Switches the Windows power plan while the game is running. Your old plan is restored when the game closes.\n\nStrongest: Ultimate performance (falls back to High performance if your PC does not have it).\nOptions: No change (default), Balanced, High performance, Ultimate performance (strongest).",
-			"type": "string",
-			"default": "No change",
-			"one-of": [
-				"No change",
-				"Balanced",
-				"High performance",
-				"Ultimate performance"
-			]
-		},
-		"background-priority": {
-			"name": "Background apps",
-			"description": "Lowers the priority of your other running programs while the game is running, so the game gets most of the CPU. They are restored when the game closes. Programs started after the game opens are handled when you return to the main menu.\n\nStrongest: Strongest.\nOptions: Off (default), Medium (below normal), Strongest (idle priority).",
-			"type": "string",
-			"default": "Off",
-			"one-of": [
-				"Off",
-				"Medium",
-				"Strongest"
-			]
-		},
-		"gpu-preference": {
-			"name": "GPU preference",
-			"description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This needs a restart, and Geode will show a Restart button after you change it.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
-			"type": "string",
-			"default": "No change",
-			"one-of": [
-				"No change",
-				"High performance GPU",
-				"Windows default"
-			],
-			"requires-restart": true
-		},
-		"title-other": {
-			"type": "title",
-			"name": "Other"
-		},
-		"focus-mode": {
-			"name": "Focus mode",
-			"description": "Turns off Windows notification pop-ups while the game is running and restores them when it closes. Windows itself does not let mods switch its Focus assist on, so this only hides the pop-ups.",
-			"type": "bool",
-			"default": false
-		},
-		"fast-loading": {
-			"name": "Fast loading",
-			"description": "Speeds up the Geometry Dash loading screen by letting it run at the highest possible frame rate. It works best when V-Sync is off in the game's graphics settings. It cannot speed up Geode's own loading. This needs a restart, and Geode will show a Restart button after you change it.",
-			"type": "bool",
-			"default": true,
-			"requires-restart": true
-		},
-		"anti-crash": {
-			"name": "Anti-crash (experimental)",
-			"description": "Tries to catch errors during gameplay and skip the broken frame instead of closing the game. It cannot stop every crash, and the game may behave oddly after an error. Turn it on if the game keeps crashing.",
-			"type": "bool",
-			"default": false
-		},
-		"title-bar": {
-			"name": "Dark window title bar",
-			"description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.",
-			"type": "string",
-			"default": "Off",
-			"one-of": [
-				"Off",
-				"Dark",
-				"Pure black"
-			]
-		},
-		"title-pause-info": {
-			"type": "title",
-			"name": "Pause menu info"
-		},
-		"performance-monitor": {
-			"name": "Performance monitor",
-			"description": "Shows an estimated game-update FPS in the pause menu. This is a lightweight estimate, not the monitor's rendered FPS.",
-			"type": "bool",
-			"default": true
-		},
-		"session-statistics": {
-			"name": "Session statistics",
-			"description": "Shows this attempt, this level and total playtime in the pause menu. Playtime is saved periodically.",
-			"type": "bool",
-			"default": true
-		}
-	}
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091"
+  },
+  "id": "kayttaja.renderlite",
+  "name": "RenderLite",
+  "version": "v1.5.0",
+  "developer": "SmnrGD",
+  "description": "Performance toolkit for Geometry Dash: process and thread priority, power plan, fast loading and more.",
+  "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
+  "tags": [
+    "performance",
+    "utility",
+    "universal"
+  ],
+  "settings": {
+    "title-performance": {
+      "type": "title",
+      "name": "Performance"
+    },
+    "priority-level": {
+      "name": "Process priority",
+      "description": "How much CPU time Windows gives the game.\n\nStrongest: High.\nOptions: Normal (default), Above normal (medium), High (strongest).",
+      "type": "string",
+      "default": "High",
+      "one-of": [
+        "Normal",
+        "Above normal",
+        "High"
+      ]
+    },
+    "main-thread-priority": {
+      "name": "Main thread priority",
+      "description": "Gives the game's main thread (the one that runs the game and draws the picture) a higher priority than the game's other threads.\n\nStrongest: Highest.\nOptions: Normal (no change), Above normal (medium), Highest (strongest).",
+      "type": "string",
+      "default": "Highest",
+      "one-of": [
+        "Normal",
+        "Above normal",
+        "Highest"
+      ]
+    },
+    "priority-boost": {
+      "name": "Disable priority boost",
+      "description": "Stops Windows from temporarily raising and lowering the priority of the game's threads, which keeps the timing more steady. On is the strongest setting.",
+      "type": "bool",
+      "default": true
+    },
+    "throttling-mode": {
+      "name": "Power throttling",
+      "description": "Stops Windows from slowing the game down to save power. Most useful on laptops.\n\nStrongest: CPU and timer throttling off.\nOptions: Windows default (no change), CPU throttling off (medium), CPU and timer throttling off (strongest).",
+      "type": "string",
+      "default": "CPU and timer throttling off",
+      "one-of": [
+        "Windows default",
+        "CPU throttling off",
+        "CPU and timer throttling off"
+      ]
+    },
+    "timer-resolution": {
+      "name": "Timer resolution",
+      "description": "How precisely Windows times frames, which can make frame pacing more even.\n\nStrongest: 1 ms.\nOptions: Windows default (about 15 ms), 2 ms (medium), 1 ms (strongest).",
+      "type": "string",
+      "default": "1 ms",
+      "one-of": [
+        "Windows default",
+        "2 ms",
+        "1 ms"
+      ]
+    },
+    "power-plan": {
+      "name": "Power plan",
+      "description": "Switches the Windows power plan while the game is running. Your old plan is restored when the game closes.\n\nStrongest: Ultimate performance (falls back to High performance if your PC does not have it).\nOptions: No change (default), Balanced, High performance, Ultimate performance (strongest).",
+      "type": "string",
+      "default": "No change",
+      "one-of": [
+        "No change",
+        "Balanced",
+        "High performance",
+        "Ultimate performance"
+      ]
+    },
+    "background-priority": {
+      "name": "Background apps",
+      "description": "Lowers the priority of your other running programs while the game is running, so the game gets most of the CPU. They are restored when the game closes. Programs started after the game opens are handled when you return to the main menu.\n\nStrongest: Strongest.\nOptions: Off (default), Medium (below normal), Strongest (idle priority).",
+      "type": "string",
+      "default": "Off",
+      "one-of": [
+        "Off",
+        "Medium",
+        "Strongest"
+      ]
+    },
+    "background-io": {
+      "name": "Background apps: disk priority",
+      "description": "Also lowers the disk priority of the programs affected by Background apps, so they do not slow down disk reads while the game loads. It only works when Background apps is not Off. It is restored when the game closes normally. If the game crashes, restart those programs to get their normal disk priority back.",
+      "type": "bool",
+      "default": true
+    },
+    "background-memory": {
+      "name": "Background apps: memory priority",
+      "description": "Also lowers the memory priority of the programs affected by Background apps, so Windows keeps the game's memory in RAM longer and moves theirs to disk first. It only works when Background apps is not Off. It is restored when the game closes normally. If the game crashes, restart those programs to get their normal memory priority back.",
+      "type": "bool",
+      "default": true
+    },
+    "gpu-preference": {
+      "name": "GPU preference",
+      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This needs a restart, and Geode will show a Restart button after you change it.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
+      "type": "string",
+      "default": "No change",
+      "one-of": [
+        "No change",
+        "High performance GPU",
+        "Windows default"
+      ],
+      "requires-restart": true
+    },
+    "disable-game-dvr": {
+      "name": "Turn off Game DVR",
+      "description": "Turns off Windows background game recording (Game DVR) while the game is running and puts it back when the game closes. Windows may only apply this fully the next time the game starts.",
+      "type": "bool",
+      "default": false
+    },
+    "title-other": {
+      "type": "title",
+      "name": "Other"
+    },
+    "focus-mode": {
+      "name": "Focus mode",
+      "description": "Turns off Windows notification pop-ups while the game is running and restores them when it closes. Windows itself does not let mods switch its Focus assist on, so this only hides the pop-ups.",
+      "type": "bool",
+      "default": false
+    },
+    "fast-loading": {
+      "name": "Fast loading",
+      "description": "Speeds up the Geometry Dash loading screen by letting it run at the highest possible frame rate. It works best when V-Sync is off in the game's graphics settings. It cannot speed up Geode's own loading. This needs a restart, and Geode will show a Restart button after you change it.",
+      "type": "bool",
+      "default": true,
+      "requires-restart": true
+    },
+    "anti-crash": {
+      "name": "Anti-crash (experimental)",
+      "description": "Tries to catch errors during gameplay and skip the broken frame instead of closing the game. It cannot stop every crash, and the game may behave oddly after an error. Turn it on if the game keeps crashing.",
+      "type": "bool",
+      "default": false
+    },
+    "title-bar": {
+      "name": "Dark window title bar",
+      "description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
+      "type": "string",
+      "default": "Off",
+      "one-of": [
+        "Off",
+        "Dark",
+        "Pure black"
+      ]
+    },
+    "title-pause-info": {
+      "type": "title",
+      "name": "Pause menu info"
+    },
+    "performance-monitor": {
+      "name": "Performance monitor",
+      "description": "Shows an estimated game-update FPS in the pause menu. This is a lightweight estimate, not the monitor's rendered FPS.",
+      "type": "bool",
+      "default": true
+    },
+    "session-statistics": {
+      "name": "Session statistics",
+      "description": "Shows this attempt, this level and total playtime in the pause menu. Playtime is saved periodically.",
+      "type": "bool",
+      "default": true
+    }
+  }
 }

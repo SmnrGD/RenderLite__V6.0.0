@@ -4,6 +4,7 @@
 #include <Geode/modify/LoadingLayer.hpp>
 
 #include <cctype>
+#include <cstring>
 #include <cwchar>
 #include <fstream>
 #include <mutex>
@@ -28,7 +29,12 @@ struct RLPowerThrottlingState {
     ULONG StateMask;
 };
 
+struct RLMemoryPriority {
+    ULONG MemoryPriority;
+};
+
 using SetProcessInformationFn = BOOL(WINAPI*)(HANDLE, int, LPVOID, DWORD);
+using NtSetInformationProcessFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG);
 using TimePeriodFn = UINT(WINAPI*)(UINT);
 using DwmSetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
@@ -94,6 +100,79 @@ static std::string findGuid(std::string const& text) {
     return "";
 }
 
+// ---------- Registry helpers (with a backup of the old values) ----------
+
+struct RegBackup {
+    bool saved = false;
+    bool existed = false;
+    DWORD value = 0;
+};
+
+static bool readDword(char const* path, char const* name, DWORD& out) {
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    DWORD size = sizeof(out);
+    DWORD type = 0;
+    LONG r = RegQueryValueExA(key, name, nullptr, &type,
+                              reinterpret_cast<LPBYTE>(&out), &size);
+    RegCloseKey(key);
+    return r == ERROR_SUCCESS && type == REG_DWORD;
+}
+
+static void writeDword(char const* path, char const* name, DWORD value) {
+    HKEY key;
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, path, 0, nullptr, 0, KEY_SET_VALUE,
+                        nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExA(key, name, 0, REG_DWORD,
+                       reinterpret_cast<BYTE const*>(&value), sizeof(value));
+        RegCloseKey(key);
+    }
+}
+
+static void deleteValue(char const* path, char const* name) {
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_SET_VALUE, &key) == ERROR_SUCCESS) {
+        RegDeleteValueA(key, name);
+        RegCloseKey(key);
+    }
+}
+
+static void backupAndSet(RegBackup& backup, char const* path, char const* name, DWORD value) {
+    if (!backup.saved) {
+        backup.existed = readDword(path, name, backup.value);
+        backup.saved = true;
+    }
+    writeDword(path, name, value);
+}
+
+static void restoreReg(RegBackup& backup, char const* path, char const* name) {
+    if (!backup.saved) return;
+    if (backup.existed) writeDword(path, name, backup.value);
+    else deleteValue(path, name);
+    backup.saved = false;
+}
+
+// PowerShell line that puts a registry value back
+static std::string regRestoreLine(RegBackup const& backup, std::string const& psPath, char const* name) {
+    if (!backup.saved) return "";
+    if (backup.existed) {
+        return "Set-ItemProperty -Path '" + psPath + "' -Name " + name +
+               " -Value " + std::to_string(backup.value) + " -Type DWord\n";
+    }
+    return "Remove-ItemProperty -Path '" + psPath + "' -Name " + name +
+           " -ErrorAction SilentlyContinue\n";
+}
+
+static char const* kDvrConfigPath = "System\\GameConfigStore";
+static char const* kDvrConfigName = "GameDVR_Enabled";
+static char const* kDvrCapturePath = "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR";
+static char const* kDvrCaptureName = "AppCaptureEnabled";
+
+static RegBackup s_dvrConfigBackup;
+static RegBackup s_dvrCaptureBackup;
+
 // ---------- Restore on exit ----------
 // A tiny hidden PowerShell process waits for the game to close (even after
 // a crash) and then runs a small script that puts your settings back.
@@ -103,7 +182,9 @@ static std::string s_originalPlan;
 static bool s_planChanged = false;
 static bool s_toastChanged = false;
 static DWORD s_originalToast = 1;
-static std::vector<DWORD> s_loweredPids;
+static std::vector<DWORD> s_loweredPids;   // CPU priority was lowered
+static std::vector<DWORD> s_ioPids;        // disk priority was lowered
+static std::vector<DWORD> s_memPids;       // memory priority was lowered
 static bool s_watcherStarted = false;
 
 static std::string restoreScriptPath() {
@@ -165,6 +246,10 @@ static void updateRestoreScript() {
         }
         script += ")) { try { (Get-Process -Id $p -ErrorAction Stop).PriorityClass = 'Normal' } catch {} }\n";
     }
+    script += regRestoreLine(s_dvrConfigBackup, "HKCU:\\System\\GameConfigStore", kDvrConfigName);
+    script += regRestoreLine(s_dvrCaptureBackup,
+                             "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+                             kDvrCaptureName);
 
     std::string path = restoreScriptPath();
     if (path.empty()) return;
@@ -179,13 +264,40 @@ static void updateRestoreScript() {
     }
 }
 
-// ---------- CPU priority, throttling, timer ----------
+// ---------- CPU priority, main thread, priority boost, throttling, timer ----------
 
 static void applyPriority(std::string const& level) {
     DWORD cls = NORMAL_PRIORITY_CLASS;
     if (level == "High") cls = HIGH_PRIORITY_CLASS;
     else if (level == "Above normal") cls = ABOVE_NORMAL_PRIORITY_CLASS;
     SetPriorityClass(GetCurrentProcess(), cls);
+}
+
+// The main thread is found from the game's own menu and loading screens
+static DWORD s_mainThreadId = 0;
+static std::string s_threadMode = "Highest";
+
+static void applyMainThread() {
+    if (s_mainThreadId == 0) return;
+
+    HANDLE h = OpenThread(THREAD_SET_INFORMATION, FALSE, s_mainThreadId);
+    if (!h) return;
+
+    int priority = THREAD_PRIORITY_NORMAL;
+    if (s_threadMode == "Highest") priority = THREAD_PRIORITY_HIGHEST;
+    else if (s_threadMode == "Above normal") priority = THREAD_PRIORITY_ABOVE_NORMAL;
+
+    SetThreadPriority(h, priority);
+    CloseHandle(h);
+}
+
+static void rememberMainThread() {
+    s_mainThreadId = GetCurrentThreadId();
+    applyMainThread();
+}
+
+static void applyPriorityBoost(bool disableBoost) {
+    SetProcessPriorityBoost(GetCurrentProcess(), disableBoost ? TRUE : FALSE);
 }
 
 static void applyThrottling(std::string const& mode) {
@@ -312,6 +424,31 @@ static bool isProtectedProcess(wchar_t const* name) {
     return false;
 }
 
+// Disk priority: 0 = very low, 1 = low, 2 = normal
+static bool setIoPriority(HANDLE process, ULONG value) {
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    if (!ntdll) return false;
+    auto fn = reinterpret_cast<NtSetInformationProcessFn>(
+        reinterpret_cast<void*>(GetProcAddress(ntdll, "NtSetInformationProcess"))
+    );
+    if (!fn) return false;
+    // 33 = ProcessIoPriority
+    return fn(process, 33, &value, sizeof(value)) >= 0;
+}
+
+// Memory priority: 1 = very low, 2 = low, 3 = medium, 4 = below normal, 5 = normal
+static bool setMemoryPriority(HANDLE process, ULONG value) {
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+    if (!kernel) return false;
+    auto fn = reinterpret_cast<SetProcessInformationFn>(
+        reinterpret_cast<void*>(GetProcAddress(kernel, "SetProcessInformation"))
+    );
+    if (!fn) return false;
+    RLMemoryPriority info{value};
+    // 0 = ProcessMemoryPriority
+    return fn(process, 0, &info, sizeof(info)) != 0;
+}
+
 static void restoreBackgroundNow() {
     for (DWORD pid : s_loweredPids) {
         HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
@@ -320,8 +457,30 @@ static void restoreBackgroundNow() {
             CloseHandle(h);
         }
     }
+    for (DWORD pid : s_ioPids) {
+        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
+        if (h) {
+            setIoPriority(h, 2);
+            CloseHandle(h);
+        }
+    }
+    for (DWORD pid : s_memPids) {
+        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
+        if (h) {
+            setMemoryPriority(h, 5);
+            CloseHandle(h);
+        }
+    }
     s_loweredPids.clear();
+    s_ioPids.clear();
+    s_memPids.clear();
 }
+
+// When the game closes normally, the lists above are put back right away
+struct RLExitGuard {
+    ~RLExitGuard() { restoreBackgroundNow(); }
+};
+static RLExitGuard s_exitGuard;
 
 static void applyBackground(std::string const& mode, bool reset) {
     if (reset) restoreBackgroundNow();
@@ -331,6 +490,10 @@ static void applyBackground(std::string const& mode, bool reset) {
     else if (mode == "Strongest") target = IDLE_PRIORITY_CLASS;
 
     if (target != 0) {
+        auto mod = Mod::get();
+        bool lowerIo = mod->getSettingValue<bool>("background-io");
+        bool lowerMemory = mod->getSettingValue<bool>("background-memory");
+
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W entry{};
@@ -353,6 +516,12 @@ static void applyBackground(std::string const& mode, bool reset) {
                     if (GetPriorityClass(h) == NORMAL_PRIORITY_CLASS) {
                         if (SetPriorityClass(h, target)) {
                             s_loweredPids.push_back(pid);
+                            if (lowerIo && setIoPriority(h, 1)) {
+                                s_ioPids.push_back(pid);
+                            }
+                            if (lowerMemory && setMemoryPriority(h, 2)) {
+                                s_memPids.push_back(pid);
+                            }
                         }
                     }
                     CloseHandle(h);
@@ -402,6 +571,19 @@ static void applyFocusMode(bool on) {
     } else if (s_toastChanged) {
         writeToast(s_originalToast);
         s_toastChanged = false;
+    }
+    updateRestoreScript();
+}
+
+// ---------- Game DVR ----------
+
+static void applyGameDvr(bool off) {
+    if (off) {
+        backupAndSet(s_dvrConfigBackup, kDvrConfigPath, kDvrConfigName, 0);
+        backupAndSet(s_dvrCaptureBackup, kDvrCapturePath, kDvrCaptureName, 0);
+    } else {
+        restoreReg(s_dvrConfigBackup, kDvrConfigPath, kDvrConfigName);
+        restoreReg(s_dvrCaptureBackup, kDvrCapturePath, kDvrCaptureName);
     }
     updateRestoreScript();
 }
@@ -557,6 +739,9 @@ static double s_originalInterval = 0.0;
 
 class $modify(FastLoadingLayer, LoadingLayer) {
     bool init(bool fromReload) {
+#ifdef GEODE_IS_WINDOWS
+        rememberMainThread();
+#endif
         if (Mod::get()->getSettingValue<bool>("fast-loading")) {
             s_originalInterval = CCDirector::sharedDirector()->getAnimationInterval();
             CCApplication::sharedApplication()->setAnimationInterval(1.0 / 1000.0);
@@ -576,6 +761,8 @@ class $modify(RLMenuLayer, MenuLayer) {
         }
 
 #ifdef GEODE_IS_WINDOWS
+        rememberMainThread();
+
         // Catch programs that were started after the game
         applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), false);
 #endif
@@ -614,16 +801,27 @@ $on_mod(Loaded) {
         }
     }).detach();
 
+    s_threadMode = mod->getSettingValue<std::string>("main-thread-priority");
+
     applyPriority(mod->getSettingValue<std::string>("priority-level"));
+    applyPriorityBoost(mod->getSettingValue<bool>("priority-boost"));
     applyThrottling(mod->getSettingValue<std::string>("throttling-mode"));
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
     applyBackground(mod->getSettingValue<std::string>("background-priority"), true);
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
+    applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
 
     listenForSettingChanges<std::string>("priority-level", [](std::string value) {
         applyPriority(value);
+    });
+    listenForSettingChanges<std::string>("main-thread-priority", [](std::string value) {
+        s_threadMode = value;
+        applyMainThread();
+    });
+    listenForSettingChanges<bool>("priority-boost", [](bool value) {
+        applyPriorityBoost(value);
     });
     listenForSettingChanges<std::string>("throttling-mode", [](std::string value) {
         applyThrottling(value);
@@ -637,8 +835,17 @@ $on_mod(Loaded) {
     listenForSettingChanges<std::string>("background-priority", [](std::string value) {
         applyBackground(value, true);
     });
+    listenForSettingChanges<bool>("background-io", [](bool) {
+        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
+    });
+    listenForSettingChanges<bool>("background-memory", [](bool) {
+        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
+    });
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
+    });
+    listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
+        applyGameDvr(value);
     });
     listenForSettingChanges<std::string>("gpu-preference", [](std::string value) {
         applyGpuPreference(value);
