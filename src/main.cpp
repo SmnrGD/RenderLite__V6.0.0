@@ -1,20 +1,14 @@
 #include <Geode/Geode.hpp>
-#include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/LoadingLayer.hpp>
-#include <Geode/modify/CCDirector.hpp>
-#include <Geode/modify/CCNode.hpp>
-#include <Geode/modify/CCEGLView.hpp>
 
-#include <algorithm>
 #include <cctype>
-#include <chrono>
-#include <cstdlib>
 #include <cwchar>
-#include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef GEODE_IS_WINDOWS
@@ -102,7 +96,8 @@ static std::string findGuid(std::string const& text) {
 
 // ---------- Restore on exit ----------
 // A tiny hidden PowerShell process waits for the game to close (even after
-// a crash) and then runs restore.ps1, which puts your settings back.
+// a crash) and then runs a small script that puts your settings back.
+// The script is kept in the Windows temp folder.
 
 static std::string s_originalPlan;
 static bool s_planChanged = false;
@@ -111,12 +106,21 @@ static DWORD s_originalToast = 1;
 static std::vector<DWORD> s_loweredPids;
 static bool s_watcherStarted = false;
 
-static void startWatcher(std::filesystem::path const& script) {
+static std::string restoreScriptPath() {
+    char dir[MAX_PATH] = {};
+    DWORD len = GetTempPathA(MAX_PATH, dir);
+    if (len == 0 || len > MAX_PATH) return "";
+    return std::string(dir) + "renderlite-restore-" +
+           std::to_string(GetCurrentProcessId()) + ".ps1";
+}
+
+static void startWatcher(std::string const& scriptPath) {
     std::string cmd =
         "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
         "-Command \"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
         " -ErrorAction SilentlyContinue; "
-        "Invoke-Expression (Get-Content -Raw -LiteralPath '" + script.string() + "')\"";
+        "Invoke-Expression (Get-Content -Raw -LiteralPath '" + scriptPath + "'); "
+        "Remove-Item -LiteralPath '" + scriptPath + "' -ErrorAction SilentlyContinue\"";
 
     DWORD flagList[2] = {
         CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB,
@@ -162,14 +166,16 @@ static void updateRestoreScript() {
         script += ")) { try { (Get-Process -Id $p -ErrorAction Stop).PriorityClass = 'Normal' } catch {} }\n";
     }
 
-    auto path = Mod::get()->getSaveDir() / "restore.ps1";
+    std::string path = restoreScriptPath();
+    if (path.empty()) return;
+
     {
-        std::ofstream file(path.string(), std::ios::binary | std::ios::trunc);
+        std::ofstream file(path, std::ios::binary | std::ios::trunc);
         file << script;
     }
 
     if (!s_watcherStarted && !script.empty()) {
-        startWatcher(std::filesystem::path(path.string()));
+        startWatcher(path);
     }
 }
 
@@ -427,6 +433,8 @@ static void applyGpuPreference(std::string const& choice) {
 }
 
 // ---------- Dark window title bar ----------
+// A small background thread checks the window every two seconds. This keeps
+// the color applied when you switch between fullscreen and windowed mode.
 
 struct FindWindowData {
     DWORD pid;
@@ -452,11 +460,14 @@ static BOOL CALLBACK findGameWindow(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
-static std::string s_titleMode = "Pure black";
+static std::mutex s_titleMutex;
+static std::string s_titleMode = "Off";
 static HWND s_titleHwnd = nullptr;
 static std::string s_titleApplied;
 
 static void applyTitleBar() {
+    std::lock_guard<std::mutex> lock(s_titleMutex);
+
     // Do nothing until the setting has been changed away from Off
     if (s_titleMode == "Off" && s_titleApplied.empty()) return;
 
@@ -485,16 +496,18 @@ static void applyTitleBar() {
     COLORREF color = (s_titleMode == "Pure black") ? 0x00000000 : 0xFFFFFFFF;
     fn(target, 35, &color, sizeof(color));
 
-    // Make Windows redraw the title bar right away
+    // Ask Windows to redraw the title bar (asynchronous, because this can run
+    // on the background thread)
     SetWindowPos(target, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    RedrawWindow(target, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                 SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS);
+    RedrawWindow(target, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
 
     // Switching the window between its inactive and active look makes the
     // new color show without having to switch to another window
     bool isActive = (GetForegroundWindow() == target);
-    SendMessageW(target, WM_NCACTIVATE, isActive ? FALSE : TRUE, 0);
-    SendMessageW(target, WM_NCACTIVATE, isActive ? TRUE : FALSE, 0);
+    PostMessageW(target, WM_NCACTIVATE, isActive ? FALSE : TRUE, 0);
+    PostMessageW(target, WM_NCACTIVATE, isActive ? TRUE : FALSE, 0);
 
     s_titleHwnd = target;
     s_titleApplied = s_titleMode;
@@ -536,162 +549,9 @@ class $modify(SafePlayLayer, PlayLayer) {
     }
 };
 
-// ---------- Draw divide ----------
-// The game logic keeps running every frame, but the picture is only drawn
-// at the render FPS. On the frames in between, drawing the scene and showing
-// the picture on screen are skipped.
-
-static bool s_drawDivide = false;
-static int s_renderFps = 0;   // 0 = match the monitor
-static int s_logicFps = 0;    // 0 = do not change
-static bool s_skipRender = false;
-static double s_accum = 0.0;
-static double s_targetInterval = 1.0 / 60.0;
-static int s_frameCounter = 0;
-static std::chrono::steady_clock::time_point s_lastFrame = std::chrono::steady_clock::now();
-static std::chrono::steady_clock::time_point s_lastTitleCheck = std::chrono::steady_clock::now();
-
-static int monitorRefreshRate() {
-#ifdef GEODE_IS_WINDOWS
-    DEVMODEA mode{};
-    mode.dmSize = sizeof(mode);
-    if (EnumDisplaySettingsA(nullptr, ENUM_CURRENT_SETTINGS, &mode) &&
-        mode.dmDisplayFrequency > 1) {
-        return static_cast<int>(mode.dmDisplayFrequency);
-    }
-#endif
-    return 60;
-}
-
-static void updateTargetInterval() {
-    int fps = s_renderFps > 0 ? s_renderFps : monitorRefreshRate();
-    if (fps < 10) fps = 10;
-    s_targetInterval = 1.0 / static_cast<double>(fps);
-}
-
-static void applyLogicFps(int fps) {
-    if (fps <= 0) return; // 0 = leave the game's own setting alone
-    if (fps < 30) fps = 30;
-    if (fps > 480) fps = 480;
-    CCApplication::sharedApplication()->setAnimationInterval(1.0 / static_cast<double>(fps));
-}
-
-// ---------- Draw divide hotkey ----------
-
-#ifdef GEODE_IS_WINDOWS
-
-static int s_hotkeyVk = 0;          // 0 = no hotkey
-static bool s_hotkeyWasDown = false;
-
-static int keyNameToVk(std::string const& name) {
-    if (name == "None") return 0;
-    if (name == "Insert") return VK_INSERT;
-    if (name == "Home") return VK_HOME;
-    if (name == "End") return VK_END;
-    if (name == "Page Up") return VK_PRIOR;
-    if (name == "Page Down") return VK_NEXT;
-    if (name == "Pause") return VK_PAUSE;
-    if (name == "Scroll Lock") return VK_SCROLL;
-    if (name.size() >= 2 && name[0] == 'F') {
-        int n = std::atoi(name.c_str() + 1);
-        if (n >= 1 && n <= 12) return VK_F1 + (n - 1);
-    }
-    return 0;
-}
-
-static bool gameWindowFocused() {
-    HWND front = GetForegroundWindow();
-    if (!front) return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(front, &pid);
-    return pid == GetCurrentProcessId();
-}
-
-static void toggleDrawDivide() {
-    Loader::get()->queueInMainThread([] {
-        auto mod = Mod::get();
-        bool now = !mod->getSettingValue<bool>("draw-divide");
-        mod->setSettingValue<bool>("draw-divide", now);
-        Notification::create(
-            now ? "Draw divide: ON" : "Draw divide: OFF",
-            now ? NotificationIcon::Success : NotificationIcon::None,
-            1.5f
-        )->show();
-    });
-}
-
-static void pollHotkey() {
-    if (s_hotkeyVk == 0) return;
-    bool down = (GetAsyncKeyState(s_hotkeyVk) & 0x8000) != 0;
-    if (down && !s_hotkeyWasDown && gameWindowFocused()) {
-        toggleDrawDivide();
-    }
-    s_hotkeyWasDown = down;
-}
-
-#endif // GEODE_IS_WINDOWS
-
-class $modify(DrawDivideDirector, CCDirector) {
-    void drawScene() {
-#ifdef GEODE_IS_WINDOWS
-        pollHotkey();
-
-        // Every two seconds, check that the title bar color is applied
-        // (the window is rebuilt when you switch between fullscreen and windowed)
-        auto checkNow = std::chrono::steady_clock::now();
-        if (checkNow - s_lastTitleCheck > std::chrono::seconds(2)) {
-            s_lastTitleCheck = checkNow;
-            applyTitleBar();
-        }
-#endif
-
-        // Keep the logic FPS applied, in case the game changes it
-        if (s_logicFps > 0 && (++s_frameCounter % 120) == 0) {
-            applyLogicFps(s_logicFps);
-        }
-
-        if (s_drawDivide) {
-            auto now = std::chrono::steady_clock::now();
-            double dt = std::chrono::duration<double>(now - s_lastFrame).count();
-            s_lastFrame = now;
-            if (dt > 0.25) dt = 0.25;
-            s_accum += dt;
-
-            // Draw when about one full render frame has passed
-            if (s_accum >= s_targetInterval * 0.85) {
-                s_accum -= s_targetInterval;
-                if (s_accum < 0.0 || s_accum > s_targetInterval) s_accum = 0.0;
-                s_skipRender = false;
-            } else {
-                s_skipRender = true;
-            }
-        } else {
-            s_skipRender = false;
-        }
-
-        CCDirector::drawScene();
-        s_skipRender = false;
-    }
-};
-
-class $modify(DrawDivideNode, CCNode) {
-    void visit() {
-        if (s_skipRender) {
-            auto scene = CCDirector::sharedDirector()->getRunningScene();
-            if (static_cast<CCNode*>(this) == static_cast<CCNode*>(scene)) return;
-        }
-        CCNode::visit();
-    }
-};
-
-class $modify(DrawDivideView, CCEGLView) {
-    void swapBuffers() {
-        if (s_skipRender) return;
-        CCEGLView::swapBuffers();
-    }
-};
-
 // ---------- Fast loading ----------
+// The loading screen does one step per frame, so a very short frame interval
+// makes it load faster. The normal frame rate comes back at the main menu.
 
 static double s_originalInterval = 0.0;
 
@@ -714,7 +574,6 @@ class $modify(RLMenuLayer, MenuLayer) {
             CCApplication::sharedApplication()->setAnimationInterval(s_originalInterval);
             s_originalInterval = 0.0;
         }
-        applyLogicFps(s_logicFps);
 
 #ifdef GEODE_IS_WINDOWS
         // Catch programs that were started after the game
@@ -734,37 +593,26 @@ $on_mod(Loaded) {
         s_antiCrash = value;
     });
 
-    s_drawDivide = mod->getSettingValue<bool>("draw-divide");
-    s_renderFps = static_cast<int>(mod->getSettingValue<int64_t>("render-fps"));
-    s_logicFps = static_cast<int>(mod->getSettingValue<int64_t>("logic-fps"));
-    updateTargetInterval();
-
-    listenForSettingChanges<bool>("draw-divide", [](bool value) {
-        s_drawDivide = value;
-        s_accum = 0.0;
-        s_lastFrame = std::chrono::steady_clock::now();
-    });
-    listenForSettingChanges<int64_t>("render-fps", [](int64_t value) {
-        s_renderFps = static_cast<int>(value);
-        updateTargetInterval();
-    });
-    listenForSettingChanges<int64_t>("logic-fps", [](int64_t value) {
-        s_logicFps = static_cast<int>(value);
-        applyLogicFps(s_logicFps);
-    });
-
 #ifdef GEODE_IS_WINDOWS
-    s_hotkeyVk = keyNameToVk(mod->getSettingValue<std::string>("draw-divide-key"));
-    listenForSettingChanges<std::string>("draw-divide-key", [](std::string value) {
-        s_hotkeyVk = keyNameToVk(value);
-    });
-
-    // The title bar is applied from the draw loop once the window exists
-    s_titleMode = mod->getSettingValue<std::string>("title-bar");
+    {
+        std::lock_guard<std::mutex> lock(s_titleMutex);
+        s_titleMode = mod->getSettingValue<std::string>("title-bar");
+    }
     listenForSettingChanges<std::string>("title-bar", [](std::string value) {
-        s_titleMode = value;
+        {
+            std::lock_guard<std::mutex> lock(s_titleMutex);
+            s_titleMode = value;
+        }
         applyTitleBar();
     });
+
+    // Background thread that keeps the title bar color applied
+    std::thread([] {
+        while (true) {
+            Sleep(2000);
+            applyTitleBar();
+        }
+    }).detach();
 
     applyPriority(mod->getSettingValue<std::string>("priority-level"));
     applyThrottling(mod->getSettingValue<std::string>("throttling-mode"));
