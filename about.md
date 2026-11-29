@@ -1,4 +1,4 @@
-# <cg>RenderLite</c>
+# RenderLite
 
 <cy>A performance toolkit for Geometry Dash.</c>
 
@@ -20,7 +20,7 @@ Source and updates: [github.com/mikhailrasanen1304-dot/RenderLite](https://githu
 - **Focus mode:** hides Windows notification pop-ups while you play. Off by default.
 - **Fast loading:** speeds up the Geometry Dash loading screen. <cy>Needs a restart (Geode shows a Restart button).</c>
 - **Anti-crash (experimental):** tries to skip a broken frame instead of closing the game. Off by default.
-- **Dark window title bar:** makes the window's title bar dark instead of white in windowed mode. Off by default. <cg>Strongest: Pure black</c> (Windows 11 only, Windows 10 shows Dark).
+- **Dark window title bar:** makes the window's title bar dark instead of white in windowed mode. Off by default.
 
 ## <cy>Good to know</c>
 
