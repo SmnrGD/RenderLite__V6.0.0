@@ -83,7 +83,7 @@
 		},
 		"title-bar": {
 			"name": "Dark window title bar",
-			"description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
+			"description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.",
 			"type": "string",
 			"default": "Off",
 			"one-of": ["Off", "Dark", "Pure black"]
