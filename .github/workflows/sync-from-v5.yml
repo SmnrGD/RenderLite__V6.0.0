@@ -43,6 +43,7 @@ jobs:
             --exclude='.github/' \
             --exclude='upstream/' \
             --exclude='mod.json' \
+            --exclude='src/playtime.cpp' \
             upstream/ ./
 
           # Keep the V6 repository URL in the copied description.
@@ -61,7 +62,7 @@ jobs:
               | .developer = $source[0].developer
               | .description = $source[0].description
               | .tags = $source[0].tags
-              | .settings = $source[0].settings
+              | .settings = ($source[0].settings + (.settings | with_entries(select(.key == "title-pause-info" or .key == "performance-monitor" or .key == "session-statistics"))))
               | .repository = $repository
             ' mod.json > mod.json.tmp
           mv mod.json.tmp mod.json
