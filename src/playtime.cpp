@@ -18,6 +18,7 @@ int s_gameFps = 0;
 
 std::string s_levelTimeKey = "playtime-level-unknown";
 bool s_trackingLevel = false;
+bool s_totalLoaded = false;
 
 std::string formatPlaytime(double seconds) {
     int total = std::max(0, static_cast<int>(seconds));
@@ -43,6 +44,13 @@ void savePlaytime() {
 }
 
 void beginLevelTracking(GJGameLevel* level) {
+    if (!s_totalLoaded) {
+        s_totalSeconds = static_cast<double>(
+            Mod::get()->getSavedValue<int>("playtime-total", 0)
+        );
+        s_totalLoaded = true;
+    }
+
     if (!level) {
         s_trackingLevel = false;
         return;
