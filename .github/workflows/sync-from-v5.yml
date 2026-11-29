@@ -30,20 +30,29 @@ jobs:
           path: upstream
           persist-credentials: false
 
-      - name: Sync code, changelog, description and settings
+      - name: Mirror repository files while preserving V6-specific metadata
         shell: bash
         run: |
           set -euo pipefail
 
-          # Mirror the source code while keeping V6-only GitHub metadata.
-          rsync -a --delete --exclude='github/' upstream/src/ src/
+          # Mirror all tracked source files and assets from V5.11.2.
+          # Keep V6's own GitHub workflows and merge mod.json separately
+          # so the Geode/GD compatibility targets are never overwritten.
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='upstream/' \
+            --exclude='mod.json' \
+            upstream/ ./
 
-          cp upstream/CHANGELOG.md CHANGELOG.md
-          cp upstream/about.md about.md
-          sed -i 's#https://github.com/mikhailrasanen1304-dot/RenderLite#https://github.com/SmnrGD/RenderLite__V6.0.0#g' about.md
+          # Keep the V6 repository URL in the copied description.
+          if [ -f about.md ]; then
+            sed -i 's#https://github.com/mikhailrasanen1304-dot/RenderLite#https://github.com/SmnrGD/RenderLite__V6.0.0#g' about.md
+          fi
 
-          # Copy the mod's identity, release version and settings, but keep
-          # this repository's Geode 6.0.0 and Geometry Dash 2.2091 targets.
+          # Copy source identity/settings while preserving V6 compatibility.
+          test -f upstream/mod.json
+          test -f mod.json
           jq --slurpfile source upstream/mod.json \
             --arg repository "https://github.com/SmnrGD/RenderLite__V6.0.0" '
               .id = $source[0].id
@@ -57,8 +66,9 @@ jobs:
             ' mod.json > mod.json.tmp
           mv mod.json.tmp mod.json
 
-          # Guard against accidental changes to V6 compatibility metadata.
+          # Fail safely if the V6 compatibility targets changed.
           jq -e '.geode == "6.0.0" and .gd.win == "2.2091"' mod.json >/dev/null
+          jq -e '(.id | type == "string") and (.settings | type == "object")' mod.json >/dev/null
 
       - name: Commit and push changes to V6.0.0 only
         id: commit
@@ -67,13 +77,13 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src CHANGELOG.md about.md mod.json
+          git add -A
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "V5.11.2 has no new changes to sync."
             exit 0
           fi
-          git commit -m "Sync code and settings from RenderLite V5.11.2"
+          git commit -m "Sync repository files from RenderLite V5.11.2"
           git push origin main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
