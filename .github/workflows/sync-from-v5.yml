@@ -40,6 +40,7 @@ jobs:
 
           cp upstream/CHANGELOG.md CHANGELOG.md
           cp upstream/about.md about.md
+          sed -i 's#https://github.com/mikhailrasanen1304-dot/RenderLite#https://github.com/SmnrGD/RenderLite__V6.0.0#g' about.md
 
           # Copy the mod's identity, release version and settings, but keep
           # this repository's Geode 6.0.0 and Geometry Dash 2.2091 targets.
