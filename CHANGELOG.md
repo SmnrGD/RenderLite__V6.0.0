@@ -1,5 +1,9 @@
  # RenderLite Changelog
 
+# v1.4.0
+* Removed Draw divide, Render FPS and Game logic FPS
+* Moved Fast loading to the Other section
+
 # v1.3.2
 * Fixed the dark title bar only showing after switching to another window
 
