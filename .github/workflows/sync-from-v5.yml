@@ -1,0 +1,83 @@
+name: Sync RenderLite V5.11.2 into V6.0.0
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: renderlite-v5-to-v6-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out V6.0.0 (this repository)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check out V5.11.2 as read-only source
+        uses: actions/checkout@v4
+        with:
+          repository: SmnrGD/RenderLite__V5.11.2
+          ref: main
+          path: upstream
+          persist-credentials: false
+
+      - name: Sync code, changelog, description and settings
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Mirror the source code while keeping V6-only GitHub metadata.
+          rsync -a --delete --exclude='github/' upstream/src/ src/
+
+          cp upstream/CHANGELOG.md CHANGELOG.md
+          cp upstream/about.md about.md
+
+          # Copy the mod's identity, release version and settings, but keep
+          # this repository's Geode 6.0.0 and Geometry Dash 2.2091 targets.
+          jq --slurpfile source upstream/mod.json \
+            --arg repository "https://github.com/SmnrGD/RenderLite__V6.0.0" '
+              .id = $source[0].id
+              | .name = $source[0].name
+              | .version = $source[0].version
+              | .developer = $source[0].developer
+              | .description = $source[0].description
+              | .tags = $source[0].tags
+              | .settings = $source[0].settings
+              | .repository = $repository
+            ' mod.json > mod.json.tmp
+          mv mod.json.tmp mod.json
+
+          # Guard against accidental changes to V6 compatibility metadata.
+          jq -e '.geode == "6.0.0" and .gd.win == "2.2091"' mod.json >/dev/null
+
+      - name: Commit and push changes to V6.0.0 only
+        id: commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src CHANGELOG.md about.md mod.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "V5.11.2 has no new changes to sync."
+            exit 0
+          fi
+          git commit -m "Sync code and settings from RenderLite V5.11.2"
+          git push origin main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Start the V6.0.0 Geode build
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run main.yml --ref main
