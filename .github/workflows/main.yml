@@ -20,7 +20,7 @@ jobs:
         id: ver
         shell: bash
         run: |
-          VERSION=$(grep -m1 -oE '^# v?[0-9]+\\.[0-9]+\\.[0-9]+' CHANGELOG.md | sed -E 's/^# v?//' | tr -d '\\r')
+          VERSION=$(grep -m1 -oE '^# v?[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sed -E 's/^# v?//' | tr -d '\r')
           if [ -z "$VERSION" ]; then
             echo "No version heading found in CHANGELOG.md (example: # v1.3.0)"
             exit 1
