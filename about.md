@@ -4,7 +4,7 @@
 
 Get more out of your PC while you play. Every feature can be turned on or off, and most have an adjustable strength. The strongest option is always named in the setting's description.
 
-Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/SmnrGD/RenderLite__V6.0.0)
+Source and updates: [github.com/mikhailrasanen1304-dot/RenderLite](https://github.com/SmnrGD/RenderLite__V6.0.0)
 
 ## <cg>Performance</c>
 
