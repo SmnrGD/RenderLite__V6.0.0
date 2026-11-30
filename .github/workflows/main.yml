@@ -1,6 +1,7 @@
 name: Build Binaries
 
 on:
+
   workflow_dispatch:
   push:
     branches:
@@ -19,13 +20,13 @@ jobs:
         id: ver
         shell: bash
         run: |
-          VERSION=$(grep -m1 -oE '^# v?[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sed -E 's/^# v?//' | tr -d '\r')
+          VERSION=$(grep -m1 -oE '^# v?[0-9]+\\.[0-9]+\\.[0-9]+' CHANGELOG.md | sed -E 's/^# v?//' | tr -d '\\r')
           if [ -z "$VERSION" ]; then
             echo "No version heading found in CHANGELOG.md (example: # v1.3.0)"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          sed -i -E "s/\"version\": *\"[^\"]*\"/\"version\": \"v$VERSION\"/" mod.json
+          sed -i -E "s/\\"version\\": *\\"[^\\"]*\\"/\\"version\\": \\"v$VERSION\\"/" mod.json
           grep '"version"' mod.json
 
       - name: Build the mod
@@ -47,11 +48,11 @@ jobs:
         run: |
           cd "${{ steps.build.outputs.build-output }}"
           for f in *.geode; do
-            mv "$f" "RenderLite-v${{ needs.build-geode-mod.outputs.version }}.geode"
+            mv "$f" "RenderLite-v${{ needs.build-geode-mod.outputs.version }}-6.0.0.geode"
           done
           ls
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RenderLite-v${{ needs.build-geode-mod.outputs.version }}
+          name: RenderLite-v${{ needs.build-geode-mod.outputs.version }}-6.0.0
           path: ${{ steps.build.outputs.build-output }}
