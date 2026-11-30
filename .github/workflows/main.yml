@@ -26,7 +26,7 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          sed -i -E "s/\\"version\\": *\\"[^\\"]*\\"/\\"version\\": \\"v$VERSION\\"/" mod.json
+          sed -i -E "s/\"version\": *\"[^\"]*\"/\"version\": \"v$VERSION\"/" mod.json
           grep '"version"' mod.json
 
       - name: Build the mod
