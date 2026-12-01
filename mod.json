@@ -83,7 +83,7 @@
     },
     "background-priority": {
       "name": "Background apps",
-      "description": "Lowers the priority of your other running programs while the game is running, so the game gets most of the CPU. They are restored when the game closes. Programs started after the game opens are handled when you return to the main menu.\n\nStrongest: Strongest.\nOptions: Off (default), Medium (below normal), Strongest (idle priority).",
+      "description": "Lowers the CPU priority of other running programs while the game is running, so the game gets more CPU time. Their original normal CPU priority is restored when the game closes. Programs started after the game opens are handled when you return to the main menu.\n\nStrongest: Strongest.\nOptions: Off (default), Medium (below normal), Strongest (idle priority).",
       "type": "string",
       "default": "Off",
       "one-of": [
@@ -91,18 +91,6 @@
         "Medium",
         "Strongest"
       ]
-    },
-    "background-io": {
-      "name": "Background apps: disk priority",
-      "description": "Also lowers the disk priority of the programs affected by Background apps, so they do not slow down disk reads while the game loads. It only works when Background apps is not Off. It is restored when the game closes normally. If the game crashes, restart those programs to get their normal disk priority back.",
-      "type": "bool",
-      "default": true
-    },
-    "background-memory": {
-      "name": "Background apps: memory priority",
-      "description": "Also lowers the memory priority of the programs affected by Background apps, so Windows keeps the game's memory in RAM longer and moves theirs to disk first. It only works when Background apps is not Off. It is restored when the game closes normally. If the game crashes, restart those programs to get their normal memory priority back.",
-      "type": "bool",
-      "default": true
     },
     "gpu-preference": {
       "name": "GPU preference",
