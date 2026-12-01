@@ -15,6 +15,8 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 - **Timer resolution:** more precise frame timing. <cg>Strongest: 1 ms.</c>
 - **Power plan:** switch between Balanced, High performance and Ultimate performance while you play. <cg>Strongest: Ultimate performance.</c> Your old plan comes back when the game closes.
 - **Background apps:** lowers the CPU priority of other programs while you play. Their original normal CPU priority is restored when the game closes. <cg>Strongest: Strongest.</c>
+- **Background apps: disk priority:** optionally lowers disk I/O priority for affected background programs. Off/on is controlled separately.
+- **Background apps: memory priority:** optionally lowers memory priority for affected background programs. Off/on is controlled separately.
 - **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> <cy>Needs a restart (Geode shows a Restart button).</c>
 - **Turn off Game DVR:** turns off Windows background game recording while you play. Off by default.
 
