@@ -106,7 +106,7 @@
     },
     "gpu-preference": {
       "name": "GPU preference",
-      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This needs a restart, and Geode will show a Restart button after you change it.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
+      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
       "type": "string",
       "default": "No change",
       "one-of": [
@@ -120,7 +120,8 @@
       "name": "Turn off Game DVR",
       "description": "Turns off Windows background game recording (Game DVR) while the game is running and puts it back when the game closes. Windows may only apply this fully the next time the game starts.",
       "type": "bool",
-      "default": false
+      "default": false,
+      "requires-restart": true
     },
     "title-other": {
       "type": "title",
