@@ -17,13 +17,13 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 - **Background apps:** lowers the CPU priority of other programs while you play. Their original normal CPU priority is restored when the game closes. <cg>Strongest: Strongest.</c>
 - **Background apps: disk priority:** optionally lowers disk I/O priority for affected background programs. Off/on is controlled separately.
 - **Background apps: memory priority:** optionally lowers memory priority for affected background programs. Off/on is controlled separately.
-- **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> <cy>Needs a restart (Geode shows a Restart button).</c>
+- **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> <cy>Requires a game restart.</c>
 - **Turn off Game DVR:** turns off Windows background game recording while you play. Off by default.
 
 ## <cg>Other</c>
 
 - **Focus mode:** hides Windows notification pop-ups while you play. Off by default.
-- **Fast loading:** speeds up the Geometry Dash loading screen. <cy>Needs a restart (Geode shows a Restart button).</c>
+- **Fast loading:** speeds up the Geometry Dash loading screen. <cy>Requires a game restart.</c>
 - **Anti-crash (experimental):** tries to skip a broken frame instead of closing the game. Off by default.
 - **Dark window title bar:** makes the window's title bar dark instead of white in windowed mode. Off by default.
 
