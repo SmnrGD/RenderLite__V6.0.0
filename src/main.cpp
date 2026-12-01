@@ -29,12 +29,7 @@ struct RLPowerThrottlingState {
     ULONG StateMask;
 };
 
-struct RLMemoryPriority {
-    ULONG MemoryPriority;
-};
-
 using SetProcessInformationFn = BOOL(WINAPI*)(HANDLE, int, LPVOID, DWORD);
-using NtSetInformationProcessFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG);
 using TimePeriodFn = UINT(WINAPI*)(UINT);
 using DwmSetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
