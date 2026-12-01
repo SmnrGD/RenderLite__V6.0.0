@@ -135,7 +135,7 @@
     },
     "fast-loading": {
       "name": "Fast loading",
-      "description": "Speeds up the Geometry Dash loading screen by letting it run at the highest possible frame rate. It works best when V-Sync is off in the game's graphics settings. It cannot speed up Geode's own loading. This needs a restart, and Geode will show a Restart button after you change it.",
+      "description": "Speeds up the Geometry Dash loading screen by letting it run at the highest possible frame rate. It works best when V-Sync is off in the game's graphics settings. It cannot speed up Geode's own loading. This setting requires a game restart.",
       "type": "bool",
       "default": true,
       "requires-restart": true
