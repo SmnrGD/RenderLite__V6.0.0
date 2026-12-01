@@ -92,6 +92,18 @@
         "Strongest"
       ]
     },
+    "background-io": {
+      "name": "Background apps: disk priority",
+      "description": "Also lowers disk I/O priority for programs affected by Background apps. It only works when Background apps is not Off. The priority is restored when the game closes normally. If the game crashes, restart affected programs to restore their disk priority.",
+      "type": "bool",
+      "default": true
+    },
+    "background-memory": {
+      "name": "Background apps: memory priority",
+      "description": "Also lowers memory priority for programs affected by Background apps, helping Windows prioritize the game's memory over background apps. It only works when Background apps is not Off. The priority is restored when the game closes normally. If the game crashes, restart affected programs to restore their memory priority.",
+      "type": "bool",
+      "default": true
+    },
     "gpu-preference": {
       "name": "GPU preference",
       "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This needs a restart, and Geode will show a Restart button after you change it.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
