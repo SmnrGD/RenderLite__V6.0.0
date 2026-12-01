@@ -183,8 +183,6 @@ static bool s_planChanged = false;
 static bool s_toastChanged = false;
 static DWORD s_originalToast = 1;
 static std::vector<DWORD> s_loweredPids;   // CPU priority was lowered
-static std::vector<DWORD> s_ioPids;        // disk priority was lowered
-static std::vector<DWORD> s_memPids;       // memory priority was lowered
 static bool s_watcherStarted = false;
 
 static std::string restoreScriptPath() {
@@ -424,31 +422,6 @@ static bool isProtectedProcess(wchar_t const* name) {
     return false;
 }
 
-// Disk priority: 0 = very low, 1 = low, 2 = normal
-static bool setIoPriority(HANDLE process, ULONG value) {
-    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-    if (!ntdll) return false;
-    auto fn = reinterpret_cast<NtSetInformationProcessFn>(
-        reinterpret_cast<void*>(GetProcAddress(ntdll, "NtSetInformationProcess"))
-    );
-    if (!fn) return false;
-    // 33 = ProcessIoPriority
-    return fn(process, 33, &value, sizeof(value)) >= 0;
-}
-
-// Memory priority: 1 = very low, 2 = low, 3 = medium, 4 = below normal, 5 = normal
-static bool setMemoryPriority(HANDLE process, ULONG value) {
-    HMODULE kernel = GetModuleHandleA("kernel32.dll");
-    if (!kernel) return false;
-    auto fn = reinterpret_cast<SetProcessInformationFn>(
-        reinterpret_cast<void*>(GetProcAddress(kernel, "SetProcessInformation"))
-    );
-    if (!fn) return false;
-    RLMemoryPriority info{value};
-    // 0 = ProcessMemoryPriority
-    return fn(process, 0, &info, sizeof(info)) != 0;
-}
-
 static void restoreBackgroundNow() {
     for (DWORD pid : s_loweredPids) {
         HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
@@ -457,23 +430,7 @@ static void restoreBackgroundNow() {
             CloseHandle(h);
         }
     }
-    for (DWORD pid : s_ioPids) {
-        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
-        if (h) {
-            setIoPriority(h, 2);
-            CloseHandle(h);
-        }
-    }
-    for (DWORD pid : s_memPids) {
-        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
-        if (h) {
-            setMemoryPriority(h, 5);
-            CloseHandle(h);
-        }
-    }
     s_loweredPids.clear();
-    s_ioPids.clear();
-    s_memPids.clear();
 }
 
 // When the game closes normally, the lists above are put back right away
@@ -491,9 +448,6 @@ static void applyBackground(std::string const& mode, bool reset) {
 
     if (target != 0) {
         auto mod = Mod::get();
-        bool lowerIo = mod->getSettingValue<bool>("background-io");
-        bool lowerMemory = mod->getSettingValue<bool>("background-memory");
-
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             PROCESSENTRY32W entry{};
@@ -516,12 +470,6 @@ static void applyBackground(std::string const& mode, bool reset) {
                     if (GetPriorityClass(h) == NORMAL_PRIORITY_CLASS) {
                         if (SetPriorityClass(h, target)) {
                             s_loweredPids.push_back(pid);
-                            if (lowerIo && setIoPriority(h, 1)) {
-                                s_ioPids.push_back(pid);
-                            }
-                            if (lowerMemory && setMemoryPriority(h, 2)) {
-                                s_memPids.push_back(pid);
-                            }
                         }
                     }
                     CloseHandle(h);
@@ -834,12 +782,6 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<std::string>("background-priority", [](std::string value) {
         applyBackground(value, true);
-    });
-    listenForSettingChanges<bool>("background-io", [](bool) {
-        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
-    });
-    listenForSettingChanges<bool>("background-memory", [](bool) {
-        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
     });
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
