@@ -1,5 +1,11 @@
  # RenderLite Changelog
 
+# v1.5.5
+* Restored Background apps disk priority option
+* Restored Background apps memory priority option
+* Added disk and memory priority handling back to Background apps
+* Updated mod settings and description
+
 # v1.5.0
 * Added Main thread priority and Disable priority boost
 * Added disk priority and memory priority for Background apps
