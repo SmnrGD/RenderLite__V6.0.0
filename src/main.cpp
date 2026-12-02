@@ -643,10 +643,8 @@ static BOOL CALLBACK findGameWindow(HWND hwnd, LPARAM lParam) {
 
 static std::mutex s_titleMutex;
 static std::string s_titleMode = "Off";
-static cocos2d::ccColor3B s_titleColor{32, 32, 32};
 static HWND s_titleHwnd = nullptr;
 static std::string s_titleApplied;
-static COLORREF s_titleAppliedColor = CLR_INVALID;
 
 static void applyTitleBar() {
     std::lock_guard<std::mutex> lock(s_titleMutex);
@@ -659,15 +657,8 @@ static void applyTitleBar() {
     HWND target = data.result ? data.result : data.fallback;
     if (!target) return;
 
-    // Keep the selected custom color in sync as well as the mode.
-    COLORREF color = 0xFFFFFFFF;
-    if (s_titleMode == "Pure black") {
-        color = RGB(0, 0, 0);
-    } else if (s_titleMode == "Custom") {
-        color = RGB(s_titleColor.r, s_titleColor.g, s_titleColor.b);
-    }
-    if (target == s_titleHwnd && s_titleMode == s_titleApplied &&
-        color == s_titleAppliedColor) return;
+    // Already done for this window and this setting
+    if (target == s_titleHwnd && s_titleMode == s_titleApplied) return;
 
     HMODULE dwm = LoadLibraryA("dwmapi.dll");
     if (!dwm) return;
@@ -682,7 +673,8 @@ static void applyTitleBar() {
         fn(target, 19, &dark, sizeof(dark));
     }
 
-    // 35 = DWMWA_CAPTION_COLOR (Windows 11). Custom colors are supported on Windows 11.
+    // 35 = DWMWA_CAPTION_COLOR (Windows 11). 0xFFFFFFFF = back to the default color
+    COLORREF color = (s_titleMode == "Pure black") ? 0x00000000 : 0xFFFFFFFF;
     fn(target, 35, &color, sizeof(color));
 
     // Ask Windows to redraw the title bar (asynchronous, because this can run
@@ -700,7 +692,6 @@ static void applyTitleBar() {
 
     s_titleHwnd = target;
     s_titleApplied = s_titleMode;
-    s_titleAppliedColor = color;
 }
 
 #endif // GEODE_IS_WINDOWS
@@ -797,14 +788,6 @@ $on_mod(Loaded) {
         {
             std::lock_guard<std::mutex> lock(s_titleMutex);
             s_titleMode = value;
-        }
-        applyTitleBar();
-    });
-    s_titleColor = mod->getSettingValue<cocos2d::ccColor3B>("title-bar-color");
-    listenForSettingChanges<cocos2d::ccColor3B>("title-bar-color", [](cocos2d::ccColor3B value) {
-        {
-            std::lock_guard<std::mutex> lock(s_titleMutex);
-            s_titleColor = value;
         }
         applyTitleBar();
     });
