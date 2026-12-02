@@ -147,15 +147,22 @@
       "default": false
     },
     "title-bar": {
-      "name": "Dark window title bar",
-      "description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
+      "name": "Window title bar",
+      "description": "Changes the game window title bar when playing in windowed mode. Custom color is supported by Windows 11; Windows 10 may fall back to its dark title bar. Choose Custom to use the color picker below.",
       "type": "string",
       "default": "Off",
       "one-of": [
         "Off",
         "Dark",
-        "Pure black"
+        "Pure black",
+        "Custom"
       ]
+    },
+    "title-bar-color": {
+      "name": "Custom title bar color",
+      "description": "Choose the custom title bar background color. Set Window title bar to Custom to use it.",
+      "type": "color",
+      "default": "#202020"
     }
   }
 }
