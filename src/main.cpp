@@ -175,7 +175,7 @@ static bool readStringValue(char const* path, char const* name, std::string& out
     DWORD type = 0, size = 0;
     LONG r = RegQueryValueExA(key, name, nullptr, &type, nullptr, &size);
     if (r != ERROR_SUCCESS || type != REG_SZ || size == 0) { RegCloseKey(key); return false; }
-    std::vector<char> buffer(size + 1, '\\0');
+    std::vector<char> buffer(size + 1, '\0');
     r = RegQueryValueExA(key, name, nullptr, &type,
                          reinterpret_cast<LPBYTE>(buffer.data()), &size);
     RegCloseKey(key);
