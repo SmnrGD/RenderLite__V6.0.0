@@ -167,7 +167,7 @@ struct RegStringBackup {
 };
 static RegStringBackup s_fullscreenBackup;
 static char const* kFullscreenPath =
-    "Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers";
+    "Software\\Microsoft\\\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
 
 static bool readStringValue(char const* path, char const* name, std::string& out) {
     HKEY key;
@@ -303,10 +303,10 @@ static void updateRestoreScript() {
                     escaped.insert(pos, "'");
                     pos += 2;
                 }
-                script += "Set-ItemProperty -Path 'HKCU:\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers' -Name '" +
+                script += "Set-ItemProperty -Path 'HKCU:\\\\Software\\Microsoft\\\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers' -Name '" +
                           std::string(exePath) + "' -Value '" + escaped + "' -Type String\\n";
             } else {
-                script += "Remove-ItemProperty -Path 'HKCU:\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers' -Name '" +
+                script += "Remove-ItemProperty -Path 'HKCU:\\\\Software\\Microsoft\\\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers' -Name '" +
                           std::string(exePath) + "' -ErrorAction SilentlyContinue\\n";
             }
         }
