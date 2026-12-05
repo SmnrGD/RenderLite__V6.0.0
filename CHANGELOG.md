@@ -1,13 +1,18 @@
- # RenderLite Changelog
+# RenderLite Changelog
 
-# v1.5.5
-* Added fullscreen optimization control for Geometry Dash
-* Improved automatic restore of Windows settings when the game closes
+# v1.5.6
+* Added fullscreen optimization control
+* Improved automatic restoration of Windows settings when the game closes
 * Renamed Main thread priority to Thread priority control
-* Moved Disable priority boost into the Performance section
+* Moved Disable priority boost to the Performance section
 * Removed Background apps priority settings
 * Updated settings descriptions
 
+# v1.5.5
+* Restored Background apps disk priority option
+* Restored Background apps memory priority option
+* Added disk and memory priority handling back to Background apps
+* Updated mod settings and description
 
 # v1.5.0
 * Added Main thread priority and Disable priority boost
@@ -17,7 +22,7 @@
 # v1.4.0
 * Removed Draw divide, Render FPS and Game logic FPS
 * Moved Fast loading to the Other section
-  
+
 # v1.3.2
 * Fixed the dark title bar only showing after switching to another window
 
