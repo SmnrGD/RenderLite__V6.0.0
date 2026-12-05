@@ -14,7 +14,6 @@
 
 #ifdef GEODE_IS_WINDOWS
 #include <Windows.h>
-#include <TlHelp32.h>
 #endif
 
 using namespace geode::prelude;
@@ -29,12 +28,7 @@ struct RLPowerThrottlingState {
     ULONG StateMask;
 };
 
-struct RLMemoryPriority {
-    ULONG MemoryPriority;
-};
-
 using SetProcessInformationFn = BOOL(WINAPI*)(HANDLE, int, LPVOID, DWORD);
-using NtSetInformationProcessFn = LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG);
 using TimePeriodFn = UINT(WINAPI*)(UINT);
 using DwmSetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
@@ -182,9 +176,6 @@ static std::string s_originalPlan;
 static bool s_planChanged = false;
 static bool s_toastChanged = false;
 static DWORD s_originalToast = 1;
-static std::vector<DWORD> s_loweredPids;   // CPU priority was lowered
-static std::vector<DWORD> s_ioPids;        // disk priority was lowered
-static std::vector<DWORD> s_memPids;       // memory priority was lowered
 static bool s_watcherStarted = false;
 
 static std::string restoreScriptPath() {
@@ -237,14 +228,6 @@ static void updateRestoreScript() {
         script +=
             "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications' "
             "-Name ToastEnabled -Value " + std::to_string(s_originalToast) + " -Type DWord\n";
-    }
-    if (!s_loweredPids.empty()) {
-        script += "foreach ($p in @(";
-        for (size_t i = 0; i < s_loweredPids.size(); i++) {
-            if (i > 0) script += ",";
-            script += std::to_string(s_loweredPids[i]);
-        }
-        script += ")) { try { (Get-Process -Id $p -ErrorAction Stop).PriorityClass = 'Normal' } catch {} }\n";
     }
     script += regRestoreLine(s_dvrConfigBackup, "HKCU:\\System\\GameConfigStore", kDvrConfigName);
     script += regRestoreLine(s_dvrCaptureBackup,
@@ -404,132 +387,6 @@ static void applyPowerPlan(std::string const& choice) {
     if (guid.empty()) return;
     runCommand("powercfg /setactive " + guid);
     s_planChanged = true;
-    updateRestoreScript();
-}
-
-// ---------- Background apps ----------
-
-static bool isProtectedProcess(wchar_t const* name) {
-    static wchar_t const* skip[] = {
-        L"explorer.exe", L"dwm.exe", L"csrss.exe", L"winlogon.exe",
-        L"services.exe", L"lsass.exe", L"svchost.exe", L"ctfmon.exe",
-        L"sihost.exe", L"fontdrvhost.exe", L"audiodg.exe", L"taskmgr.exe",
-        L"powershell.exe", L"cmd.exe", L"conhost.exe", L"obs64.exe",
-        L"obs32.exe", L"discord.exe", L"steam.exe", L"steamwebhelper.exe",
-        L"geometrydash.exe"
-    };
-    for (auto s : skip) {
-        if (_wcsicmp(name, s) == 0) return true;
-    }
-    return false;
-}
-
-// Disk priority: 0 = very low, 1 = low, 2 = normal
-static bool setIoPriority(HANDLE process, ULONG value) {
-    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-    if (!ntdll) return false;
-    auto fn = reinterpret_cast<NtSetInformationProcessFn>(
-        reinterpret_cast<void*>(GetProcAddress(ntdll, "NtSetInformationProcess"))
-    );
-    if (!fn) return false;
-    // 33 = ProcessIoPriority
-    return fn(process, 33, &value, sizeof(value)) >= 0;
-}
-
-// Memory priority: 1 = very low, 2 = low, 3 = medium, 4 = below normal, 5 = normal
-static bool setMemoryPriority(HANDLE process, ULONG value) {
-    HMODULE kernel = GetModuleHandleA("kernel32.dll");
-    if (!kernel) return false;
-    auto fn = reinterpret_cast<SetProcessInformationFn>(
-        reinterpret_cast<void*>(GetProcAddress(kernel, "SetProcessInformation"))
-    );
-    if (!fn) return false;
-    RLMemoryPriority info{value};
-    // 0 = ProcessMemoryPriority
-    return fn(process, 0, &info, sizeof(info)) != 0;
-}
-
-static void restoreBackgroundNow() {
-    for (DWORD pid : s_loweredPids) {
-        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
-        if (h) {
-            SetPriorityClass(h, NORMAL_PRIORITY_CLASS);
-            CloseHandle(h);
-        }
-    }
-    for (DWORD pid : s_ioPids) {
-        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
-        if (h) {
-            setIoPriority(h, 2);
-            CloseHandle(h);
-        }
-    }
-    for (DWORD pid : s_memPids) {
-        HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid);
-        if (h) {
-            setMemoryPriority(h, 5);
-            CloseHandle(h);
-        }
-    }
-    s_loweredPids.clear();
-    s_ioPids.clear();
-    s_memPids.clear();
-}
-
-// When the game closes normally, the lists above are put back right away
-struct RLExitGuard {
-    ~RLExitGuard() { restoreBackgroundNow(); }
-};
-static RLExitGuard s_exitGuard;
-
-static void applyBackground(std::string const& mode, bool reset) {
-    if (reset) restoreBackgroundNow();
-
-    DWORD target = 0;
-    if (mode == "Medium") target = BELOW_NORMAL_PRIORITY_CLASS;
-    else if (mode == "Strongest") target = IDLE_PRIORITY_CLASS;
-
-    if (target != 0) {
-        auto mod = Mod::get();
-        bool lowerIo = mod->getSettingValue<bool>("background-io");
-        bool lowerMemory = mod->getSettingValue<bool>("background-memory");
-        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snap != INVALID_HANDLE_VALUE) {
-            PROCESSENTRY32W entry{};
-            entry.dwSize = sizeof(entry);
-            DWORD self = GetCurrentProcessId();
-
-            if (Process32FirstW(snap, &entry)) {
-                do {
-                    DWORD pid = entry.th32ProcessID;
-                    if (pid <= 4 || pid == self) continue;
-                    if (isProtectedProcess(entry.szExeFile)) continue;
-
-                    HANDLE h = OpenProcess(
-                        PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
-                        FALSE, pid
-                    );
-                    if (!h) continue;
-
-                    // Only touch programs that are at normal priority
-                    if (GetPriorityClass(h) == NORMAL_PRIORITY_CLASS) {
-                        if (SetPriorityClass(h, target)) {
-                            s_loweredPids.push_back(pid);
-                            if (lowerIo && setIoPriority(h, 1)) {
-                                s_ioPids.push_back(pid);
-                            }
-                            if (lowerMemory && setMemoryPriority(h, 2)) {
-                                s_memPids.push_back(pid);
-                            }
-                        }
-                    }
-                    CloseHandle(h);
-                } while (Process32NextW(snap, &entry));
-            }
-            CloseHandle(snap);
-        }
-    }
-
     updateRestoreScript();
 }
 
@@ -762,8 +619,6 @@ class $modify(RLMenuLayer, MenuLayer) {
 #ifdef GEODE_IS_WINDOWS
         rememberMainThread();
 
-        // Catch programs that were started after the game
-        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), false);
 #endif
         return true;
     }
@@ -807,7 +662,6 @@ $on_mod(Loaded) {
     applyThrottling(mod->getSettingValue<std::string>("throttling-mode"));
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
-    applyBackground(mod->getSettingValue<std::string>("background-priority"), true);
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
@@ -830,15 +684,6 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<std::string>("power-plan", [](std::string value) {
         applyPowerPlan(value);
-    });
-    listenForSettingChanges<std::string>("background-priority", [](std::string value) {
-        applyBackground(value, true);
-    });
-    listenForSettingChanges<bool>("background-io", [](bool) {
-        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
-    });
-    listenForSettingChanges<bool>("background-memory", [](bool) {
-        applyBackground(Mod::get()->getSettingValue<std::string>("background-priority"), true);
     });
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
