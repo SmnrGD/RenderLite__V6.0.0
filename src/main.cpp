@@ -159,6 +159,64 @@ static std::string regRestoreLine(RegBackup const& backup, std::string const& ps
            " -ErrorAction SilentlyContinue\n";
 }
 
+
+struct RegStringBackup {
+    bool saved = false;
+    bool existed = false;
+    std::string value;
+};
+static RegStringBackup s_fullscreenBackup;
+static char const* kFullscreenPath =
+    "Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers";
+
+static bool readStringValue(char const* path, char const* name, std::string& out) {
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_READ, &key) != ERROR_SUCCESS) return false;
+    DWORD type = 0, size = 0;
+    LONG r = RegQueryValueExA(key, name, nullptr, &type, nullptr, &size);
+    if (r != ERROR_SUCCESS || type != REG_SZ || size == 0) { RegCloseKey(key); return false; }
+    std::vector<char> buffer(size + 1, '\\0');
+    r = RegQueryValueExA(key, name, nullptr, &type,
+                         reinterpret_cast<LPBYTE>(buffer.data()), &size);
+    RegCloseKey(key);
+    if (r != ERROR_SUCCESS || type != REG_SZ) return false;
+    out.assign(buffer.data());
+    return true;
+}
+
+static void writeStringValue(char const* path, char const* name, std::string const& value) {
+    HKEY key;
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, path, 0, nullptr, 0, KEY_SET_VALUE,
+                        nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExA(key, name, 0, REG_SZ,
+                       reinterpret_cast<BYTE const*>(value.c_str()),
+                       static_cast<DWORD>(value.size() + 1));
+        RegCloseKey(key);
+    }
+}
+
+static void backupAndSetFullscreen(char const* exe) {
+    if (!s_fullscreenBackup.saved) {
+        s_fullscreenBackup.existed = readStringValue(
+            kFullscreenPath, exe, s_fullscreenBackup.value
+        );
+        s_fullscreenBackup.saved = true;
+    }
+    std::string value = s_fullscreenBackup.existed ? s_fullscreenBackup.value : "";
+    if (value.find("DISABLEDXMAXIMIZEDWINDOWEDMODE") == std::string::npos) {
+        if (!value.empty()) value += " ";
+        value += "~ DISABLEDXMAXIMIZEDWINDOWEDMODE";
+    }
+    writeStringValue(kFullscreenPath, exe, value);
+}
+
+static void restoreFullscreen(char const* exe) {
+    if (!s_fullscreenBackup.saved) return;
+    if (s_fullscreenBackup.existed) writeStringValue(kFullscreenPath, exe, s_fullscreenBackup.value);
+    else deleteValue(kFullscreenPath, exe);
+    s_fullscreenBackup.saved = false;
+}
+
 static char const* kDvrConfigPath = "System\\GameConfigStore";
 static char const* kDvrConfigName = "GameDVR_Enabled";
 static char const* kDvrCapturePath = "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR";
@@ -233,6 +291,26 @@ static void updateRestoreScript() {
     script += regRestoreLine(s_dvrCaptureBackup,
                              "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
                              kDvrCaptureName);
+
+
+    if (s_fullscreenBackup.saved) {
+        char exePath[MAX_PATH] = {};
+        if (GetModuleFileNameA(nullptr, exePath, MAX_PATH)) {
+            if (s_fullscreenBackup.existed) {
+                std::string escaped = s_fullscreenBackup.value;
+                size_t pos = 0;
+                while ((pos = escaped.find("'", pos)) != std::string::npos) {
+                    escaped.insert(pos, "'");
+                    pos += 2;
+                }
+                script += "Set-ItemProperty -Path 'HKCU:\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers' -Name '" +
+                          std::string(exePath) + "' -Value '" + escaped + "' -Type String\\n";
+            } else {
+                script += "Remove-ItemProperty -Path 'HKCU:\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\AppCompatFlags\\\\Layers' -Name '" +
+                          std::string(exePath) + "' -ErrorAction SilentlyContinue\\n";
+            }
+        }
+    }
 
     std::string path = restoreScriptPath();
     if (path.empty()) return;
@@ -441,6 +519,15 @@ static void applyGameDvr(bool off) {
         restoreReg(s_dvrConfigBackup, kDvrConfigPath, kDvrConfigName);
         restoreReg(s_dvrCaptureBackup, kDvrCapturePath, kDvrCaptureName);
     }
+    updateRestoreScript();
+}
+
+
+static void applyFullscreenOptimization(std::string const& choice) {
+    char exe[MAX_PATH] = {};
+    if (!GetModuleFileNameA(nullptr, exe, MAX_PATH)) return;
+    if (choice == "Disable fullscreen optimizations") backupAndSetFullscreen(exe);
+    else if (choice == "Windows default") restoreFullscreen(exe);
     updateRestoreScript();
 }
 
@@ -665,6 +752,7 @@ $on_mod(Loaded) {
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
+    applyFullscreenOptimization(mod->getSettingValue<std::string>("fullscreen-optimization"));
 
     listenForSettingChanges<std::string>("priority-level", [](std::string value) {
         applyPriority(value);
@@ -693,6 +781,9 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<std::string>("gpu-preference", [](std::string value) {
         applyGpuPreference(value);
+    });
+    listenForSettingChanges<std::string>("fullscreen-optimization", [](std::string value) {
+        applyFullscreenOptimization(value);
     });
 #endif
 }
