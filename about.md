@@ -9,12 +9,12 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 ## <cg>Performance</c>
 
 - **Process priority:** gives the game more CPU time. <cg>Strongest: High.</c>
-- **Main thread priority:** gives the game's main thread a higher priority than its other threads. <cg>Strongest: Highest.</c>
+- **Thread priority control:** adjusts the game's main thread priority. Highest is not always faster, so test what works best.
 - **Disable priority boost:** stops Windows from changing the game's thread priorities on its own, for steadier timing.
 - **Power throttling:** stops Windows from slowing the game down to save power. <cg>Strongest: CPU and timer throttling off.</c>
 - **Timer resolution:** more precise frame timing. <cg>Strongest: 1 ms.</c>
 - **Power plan:** switch between Balanced, High performance and Ultimate performance while you play. <cg>Strongest: Ultimate performance.</c> Your old plan comes back when the game closes.
-- **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> <cy>Requires a game restart.</c>
+- **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> <cy>Requires a game restart.</c>\n- **Fullscreen optimization control:** lets you use Windows' default fullscreen optimizations or disable them for Geometry Dash. The original setting is restored when the game closes.
 - **Turn off Game DVR:** turns off Windows background game recording while you play. Off by default.
 
 ## <cg>Other</c>
@@ -26,7 +26,7 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 
 ## <cy>Good to know</c>
 
-- These options do not raise your FPS directly. They help most when other programs are using your CPU or when Windows is limiting the game.
+- These options do not guarantee higher FPS. They may improve frame pacing on some systems, but results vary.\n- **Automatic performance restore:** RenderLite restores supported Windows settings when Geometry Dash closes, including after a crash.
 - The dark title bar only shows in windowed mode. In fullscreen and borderless mode there is no title bar to color.
 - Anti-crash cannot stop every crash, and the game may act oddly after an error.
 - Fast loading works best with V-Sync off. It cannot speed up Geode's own loading.
