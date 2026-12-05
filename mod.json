@@ -7,7 +7,7 @@
   "name": "RenderLite",
   "version": "v1.5.0",
   "developer": "SmnrGD",
-  "description": "Performance toolkit for Geometry Dash: process and thread priority, power plan, fast loading and more.",
+  "description": "Performance toolkit for Geometry Dash: process and thread priority, fullscreen optimization control, automatic settings restore and more.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
   "tags": [
     "performance",
@@ -31,8 +31,8 @@
       ]
     },
     "main-thread-priority": {
-      "name": "Main thread priority",
-      "description": "Gives the game's main thread (the one that runs the game and draws the picture) a higher priority than the game's other threads.\n\nStrongest: Highest.\nOptions: Normal (no change), Above normal (medium), Highest (strongest).",
+      "name": "Thread priority control",
+      "description": "Controls the priority of the game's main thread. A higher setting may help consistency on some systems, but Highest is not always faster. Options: Normal, Above normal, Highest.",
       "type": "string",
       "default": "Highest",
       "one-of": [
@@ -92,6 +92,16 @@
         "Windows default"
       ],
       "requires-restart": true
+    },
+    "fullscreen-optimization": {
+      "name": "Fullscreen optimization control",
+      "description": "Uses Windows' default fullscreen optimizations or disables them for Geometry Dash. Results vary by system and may improve or worsen frame pacing. The original setting is restored when the game closes.",
+      "type": "string",
+      "default": "Windows default",
+      "one-of": [
+        "Windows default",
+        "Disable fullscreen optimizations"
+      ]
     },
     "disable-game-dvr": {
       "name": "Turn off Game DVR",
