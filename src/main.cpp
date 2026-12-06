@@ -1,5 +1,4 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/LoadingLayer.hpp>
 
@@ -10,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <stop_token>
 #include <vector>
 
 #ifdef GEODE_IS_WINDOWS
@@ -33,42 +33,58 @@ using TimePeriodFn = UINT(WINAPI*)(UINT);
 using DwmSetWindowAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
 
 // Runs a command hidden and returns everything it printed
-static std::string runCommand(std::string const& cmd) {
+static std::string runCommand(std::string const& cmd, DWORD* exitCode = nullptr) {
     std::string output;
-
+    if (exitCode) *exitCode = ERROR_PROCESS_ABORTED;
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
     sa.bInheritHandle = TRUE;
-
-    HANDLE readPipe = nullptr;
-    HANDLE writePipe = nullptr;
+    HANDLE readPipe = nullptr, writePipe = nullptr;
     if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) return output;
     SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
-
     STARTUPINFOA si{};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     si.hStdOutput = writePipe;
     si.hStdError = writePipe;
     si.wShowWindow = SW_HIDE;
-
     PROCESS_INFORMATION pi{};
     std::vector<char> buf(cmd.begin(), cmd.end());
     buf.push_back('\0');
-
-    BOOL ok = CreateProcessA(
-        nullptr, buf.data(), nullptr, nullptr, TRUE,
-        CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi
-    );
+    BOOL ok = CreateProcessA(nullptr, buf.data(), nullptr, nullptr, TRUE,
+                             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
     CloseHandle(writePipe);
-
     if (ok) {
         char tmp[512];
-        DWORD got = 0;
-        while (ReadFile(readPipe, tmp, sizeof(tmp), &got, nullptr) && got > 0) {
+        DWORD started = GetTickCount();
+        bool timedOut = false;
+        for (;;) {
+            DWORD available = 0;
+            if (PeekNamedPipe(readPipe, nullptr, 0, nullptr, &available, nullptr) && available) {
+                DWORD amount = (available < sizeof(tmp)) ? available : sizeof(tmp);
+                DWORD got = 0;
+                if (ReadFile(readPipe, tmp, amount, &got, nullptr) && got) output.append(tmp, got);
+            }
+            DWORD wait = WaitForSingleObject(pi.hProcess, 10);
+            if (wait == WAIT_OBJECT_0) break;
+            if (wait == WAIT_FAILED || GetTickCount() - started > 15000) {
+                timedOut = true;
+                TerminateProcess(pi.hProcess, ERROR_TIMEOUT);
+                WaitForSingleObject(pi.hProcess, INFINITE);
+                break;
+            }
+        }
+        for (;;) {
+            DWORD available = 0;
+            if (!PeekNamedPipe(readPipe, nullptr, 0, nullptr, &available, nullptr) || !available) break;
+            DWORD amount = (available < sizeof(tmp)) ? available : sizeof(tmp);
+            DWORD got = 0;
+            if (!ReadFile(readPipe, tmp, amount, &got, nullptr) || !got) break;
             output.append(tmp, got);
         }
-        WaitForSingleObject(pi.hProcess, 5000);
+        DWORD code = ERROR_PROCESS_ABORTED;
+        if (GetExitCodeProcess(pi.hProcess, &code) && exitCode)
+            *exitCode = timedOut ? ERROR_TIMEOUT : code;
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
     }
@@ -322,10 +338,10 @@ static std::string restoreScriptPath() {
 static void startWatcher(std::string const& scriptPath) {
     std::string quotedPath = powershellQuote(scriptPath);
     std::string cmd =
-        "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
+        "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
         "-Command \"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
         " -ErrorAction SilentlyContinue; "
-        "Invoke-Expression (Get-Content -Raw -LiteralPath " + quotedPath + "); "
+        "& " + quotedPath + "; "
         "Remove-Item -LiteralPath " + quotedPath + " -ErrorAction SilentlyContinue\"";
 
     DWORD flagList[2] = {
@@ -472,28 +488,29 @@ static void applyThrottling(std::string const& mode) {
 }
 
 static int s_timerPeriod = 0;
-
 static void applyTimer(std::string const& choice) {
     int wanted = 0;
     if (choice == "1 ms") wanted = 1;
     else if (choice == "2 ms") wanted = 2;
-
     if (wanted == s_timerPeriod) return;
-
-    HMODULE winmm = LoadLibraryA("winmm.dll");
+    static HMODULE winmm = LoadLibraryA("winmm.dll");
     if (!winmm) return;
-
-    auto begin = reinterpret_cast<TimePeriodFn>(
-        reinterpret_cast<void*>(GetProcAddress(winmm, "timeBeginPeriod"))
-    );
-    auto end = reinterpret_cast<TimePeriodFn>(
-        reinterpret_cast<void*>(GetProcAddress(winmm, "timeEndPeriod"))
-    );
+    static auto begin = reinterpret_cast<TimePeriodFn>(
+        reinterpret_cast<void*>(GetProcAddress(winmm, "timeBeginPeriod")));
+    static auto end = reinterpret_cast<TimePeriodFn>(
+        reinterpret_cast<void*>(GetProcAddress(winmm, "timeEndPeriod")));
     if (!begin || !end) return;
-
-    if (s_timerPeriod != 0) end(static_cast<UINT>(s_timerPeriod));
-    if (wanted != 0) begin(static_cast<UINT>(wanted));
-    s_timerPeriod = wanted;
+    if (s_timerPeriod != 0) {
+        if (end(static_cast<UINT>(s_timerPeriod)) != 0) {
+            log::warn("RenderLite: could not release the previous timer resolution");
+            return;
+        }
+        s_timerPeriod = 0;
+    }
+    if (wanted != 0) {
+        if (begin(static_cast<UINT>(wanted)) == 0) s_timerPeriod = wanted;
+        else log::warn("RenderLite: could not set the requested timer resolution");
+    }
 }
 
 // ---------- Power plan ----------
@@ -505,9 +522,14 @@ static void applyPowerPlan(std::string const& choice) {
 
     if (choice == "No change") {
         if (s_planChanged && !s_originalPlan.empty()) {
-            runCommand("powercfg /setactive " + s_originalPlan);
-            s_planChanged = false;
-            updateRestoreScript();
+            DWORD restoreCode = ERROR_PROCESS_ABORTED;
+            runCommand("powercfg /setactive " + s_originalPlan, &restoreCode);
+            if (restoreCode == 0) {
+                s_planChanged = false;
+                updateRestoreScript();
+            } else {
+                log::warn("RenderLite: could not restore the original power plan");
+            }
         }
         return;
     }
@@ -540,7 +562,12 @@ static void applyPowerPlan(std::string const& choice) {
     }
 
     if (guid.empty()) return;
-    runCommand("powercfg /setactive " + guid);
+    DWORD applyCode = ERROR_PROCESS_ABORTED;
+    runCommand("powercfg /setactive " + guid, &applyCode);
+    if (applyCode != 0) {
+        log::warn("RenderLite: could not activate the selected power plan");
+        return;
+    }
     s_planChanged = true;
     updateRestoreScript();
 }
@@ -584,14 +611,34 @@ static void applyFullscreenOptimization(std::string const& choice) {
 
 static void applyGpuPreference(std::string const& choice) {
     if (choice == "No change") return;
-
     char exe[MAX_PATH] = {};
     if (!GetModuleFileNameA(nullptr, exe, MAX_PATH)) return;
-
+    auto mod = Mod::get();
+    bool backupCaptured = mod->getSavedValue<bool>("gpu-preference-backup-captured", false);
     if (choice == "High performance GPU") {
+        if (!backupCaptured) {
+            RegStringBackup backup;
+            if (!captureStringBackup(backup, kGpuPreferencePath, exe)) {
+                log::warn("RenderLite: could not safely back up the original GPU preference");
+                return;
+            }
+            mod->setSavedValue<bool>("gpu-preference-backup-captured", true);
+            mod->setSavedValue<bool>("gpu-preference-backup-existed", backup.existed);
+            mod->setSavedValue<std::string>("gpu-preference-backup-value", backup.value);
+        }
         writeStringValue(kGpuPreferencePath, exe, "GpuPreference=2;");
     } else if (choice == "Windows default") {
-        deleteValue(kGpuPreferencePath, exe);
+        if (backupCaptured) {
+            bool existed = mod->getSavedValue<bool>("gpu-preference-backup-existed", false);
+            std::string original = mod->getSavedValue<std::string>("gpu-preference-backup-value", "");
+            if (existed) writeStringValue(kGpuPreferencePath, exe, original);
+            else deleteValue(kGpuPreferencePath, exe);
+            mod->setSavedValue<bool>("gpu-preference-backup-captured", false);
+            mod->setSavedValue<bool>("gpu-preference-backup-existed", false);
+            mod->setSavedValue<std::string>("gpu-preference-backup-value", "");
+        } else {
+            deleteValue(kGpuPreferencePath, exe);
+        }
     }
 }
 // ---------- Dark window title bar ----------
@@ -677,40 +724,6 @@ static void applyTitleBar() {
 
 #endif // GEODE_IS_WINDOWS
 
-// ---------- Anti-crash ----------
-
-static bool s_antiCrash = false;
-static int s_faults = 0;
-
-static void reportFault(int count) {
-    log::error("RenderLite anti-crash: caught an error in PlayLayer::update (in a row: {})", count);
-}
-
-class $modify(SafePlayLayer, PlayLayer) {
-    void update(float dt) {
-#ifdef GEODE_IS_WINDOWS
-        // If it keeps failing 120 frames in a row, stop hiding it
-        if (s_antiCrash && s_faults < 120) {
-            bool faulted = false;
-            __try {
-                PlayLayer::update(dt);
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                faulted = true;
-            }
-            if (faulted) {
-                s_faults++;
-                reportFault(s_faults);
-            } else {
-                s_faults = 0;
-            }
-            return;
-        }
-#endif
-        PlayLayer::update(dt);
-        s_faults = 0;
-    }
-};
-
 // ---------- Fast loading ----------
 // The loading screen does one step per frame, so a very short frame interval
 // makes it load faster. The normal frame rate comes back at the main menu.
@@ -753,11 +766,6 @@ class $modify(RLMenuLayer, MenuLayer) {
 $on_mod(Loaded) {
     auto mod = Mod::get();
 
-    s_antiCrash = mod->getSettingValue<bool>("anti-crash");
-    listenForSettingChanges<bool>("anti-crash", [](bool value) {
-        s_antiCrash = value;
-    });
-
 #ifdef GEODE_IS_WINDOWS
     {
         std::lock_guard<std::mutex> lock(s_titleMutex);
@@ -771,13 +779,14 @@ $on_mod(Loaded) {
         applyTitleBar();
     });
 
-    // Background thread that keeps the title bar color applied
-    std::thread([] {
-        while (true) {
+    // The joinable thread stops automatically when the mod library unloads.
+    static std::jthread titleBarThread;
+    titleBarThread = std::jthread([](std::stop_token stopToken) {
+        while (!stopToken.stop_requested()) {
             Sleep(2000);
-            applyTitleBar();
+            if (!stopToken.stop_requested()) applyTitleBar();
         }
-    }).detach();
+    });
 
     s_threadMode = mod->getSettingValue<std::string>("main-thread-priority");
 
