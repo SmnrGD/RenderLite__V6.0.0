@@ -199,7 +199,6 @@ struct RegStringBackup {
     std::string value;
 };
 static RegStringBackup s_fullscreenBackup;
-static RegStringBackup s_gpuPreferenceBackup;
 static char const* kFullscreenPath =
     "Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
 static char const* kGpuPreferencePath =
@@ -374,11 +373,6 @@ static void updateRestoreScript() {
         script += regStringRestoreLine(
             s_fullscreenBackup,
             "HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers",
-            exePath
-        );
-        script += regStringRestoreLine(
-            s_gpuPreferenceBackup,
-            "HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences",
             exePath
         );
     }
@@ -589,28 +583,17 @@ static void applyFullscreenOptimization(std::string const& choice) {
 // ---------- GPU preference ----------
 
 static void applyGpuPreference(std::string const& choice) {
+    if (choice == "No change") return;
+
     char exe[MAX_PATH] = {};
     if (!GetModuleFileNameA(nullptr, exe, MAX_PATH)) return;
-
-    if (choice == "No change") {
-        restoreStringBackup(s_gpuPreferenceBackup, kGpuPreferencePath, exe);
-        updateRestoreScript();
-        return;
-    }
-
-    if (!captureStringBackup(s_gpuPreferenceBackup, kGpuPreferencePath, exe)) {
-        log::warn("RenderLite: could not safely back up the GPU preference");
-        return;
-    }
 
     if (choice == "High performance GPU") {
         writeStringValue(kGpuPreferencePath, exe, "GpuPreference=2;");
     } else if (choice == "Windows default") {
         deleteValue(kGpuPreferencePath, exe);
     }
-    updateRestoreScript();
 }
-
 // ---------- Dark window title bar ----------
 // A small background thread checks the window every two seconds. This keeps
 // the color applied when you switch between fullscreen and windowed mode.
