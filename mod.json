@@ -5,7 +5,7 @@
   },
   "id": "kayttaja.renderlite",
   "name": "RenderLite",
-  "version": "v1.5.7",
+  "version": "v1.5.8",
   "developer": "SmnrGD",
   "description": "Performance toolkit for Geometry Dash: process and thread priority, fullscreen optimization control, automatic settings restore and more.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
@@ -126,12 +126,6 @@
       "type": "bool",
       "default": true,
       "requires-restart": true
-    },
-    "anti-crash": {
-      "name": "Anti-crash (experimental)",
-      "description": "Tries to catch errors during gameplay and skip the broken frame instead of closing the game. It cannot stop every crash, and the game may behave oddly after an error. Turn it on if the game keeps crashing.",
-      "type": "bool",
-      "default": false
     },
     "title-bar": {
       "name": "Dark window title bar",
