@@ -205,21 +205,6 @@ static char const* kFullscreenPath =
 static char const* kGpuPreferencePath =
     "Software\\Microsoft\\DirectX\\UserGpuPreferences";
 
-static bool readStringValue(char const* path, char const* name, std::string& out) {
-    HKEY key;
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_READ, &key) != ERROR_SUCCESS) return false;
-    DWORD type = 0, size = 0;
-    LONG r = RegQueryValueExA(key, name, nullptr, &type, nullptr, &size);
-    if (r != ERROR_SUCCESS || type != REG_SZ || size == 0) { RegCloseKey(key); return false; }
-    std::vector<char> buffer(size + 1, '\0');
-    r = RegQueryValueExA(key, name, nullptr, &type,
-                         reinterpret_cast<LPBYTE>(buffer.data()), &size);
-    RegCloseKey(key);
-    if (r != ERROR_SUCCESS || type != REG_SZ) return false;
-    out.assign(buffer.data());
-    return true;
-}
-
 static void writeStringValue(char const* path, char const* name, std::string const& value) {
     HKEY key;
     if (RegCreateKeyExA(HKEY_CURRENT_USER, path, 0, nullptr, 0, KEY_SET_VALUE,
@@ -339,10 +324,10 @@ static void startWatcher(std::string const& scriptPath) {
     std::string quotedPath = powershellQuote(scriptPath);
     std::string cmd =
         "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
-        "-Command \\"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
+        "-Command \"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
         " -ErrorAction SilentlyContinue; "
         "Invoke-Expression (Get-Content -Raw -LiteralPath " + quotedPath + "); "
-        "Remove-Item -LiteralPath " + quotedPath + " -ErrorAction SilentlyContinue\\"";
+        "Remove-Item -LiteralPath " + quotedPath + " -ErrorAction SilentlyContinue\"";
 
     DWORD flagList[2] = {
         CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB,
@@ -356,7 +341,7 @@ static void startWatcher(std::string const& scriptPath) {
         si.wShowWindow = SW_HIDE;
         PROCESS_INFORMATION pi{};
         std::vector<char> buf(cmd.begin(), cmd.end());
-        buf.push_back('\\0');
+        buf.push_back('\0');
 
         if (CreateProcessA(nullptr, buf.data(), nullptr, nullptr, FALSE,
                            flags, nullptr, nullptr, &si, &pi)) {
@@ -367,7 +352,6 @@ static void startWatcher(std::string const& scriptPath) {
         }
     }
 }
-
 static void updateRestoreScript() {
     std::string script;
 
