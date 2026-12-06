@@ -102,17 +102,48 @@ struct RegBackup {
     DWORD value = 0;
 };
 
-static bool readDword(char const* path, char const* name, DWORD& out) {
+static std::string powershellQuote(std::string const& value) {
+    std::string quoted = "'";
+    for (char c : value) {
+        quoted += c;
+        if (c == 39) quoted += static_cast<char>(39);
+    }
+    quoted += "'";
+    return quoted;
+}
+
+static bool captureDwordBackup(RegBackup& backup, char const* path, char const* name) {
+    if (backup.saved) return true;
+
     HKEY key;
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+    LONG opened = RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_QUERY_VALUE, &key);
+    if (opened == ERROR_FILE_NOT_FOUND) {
+        backup.saved = true;
+        backup.existed = false;
+        return true;
+    }
+    if (opened != ERROR_SUCCESS) return false;
+
+    DWORD type = 0;
+    DWORD size = sizeof(backup.value);
+    LONG queried = RegQueryValueExA(
+        key, name, nullptr, &type,
+        reinterpret_cast<LPBYTE>(&backup.value), &size
+    );
+    RegCloseKey(key);
+
+    if (queried == ERROR_FILE_NOT_FOUND) {
+        backup.saved = true;
+        backup.existed = false;
+        return true;
+    }
+    if (queried != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(DWORD)) {
         return false;
     }
-    DWORD size = sizeof(out);
-    DWORD type = 0;
-    LONG r = RegQueryValueExA(key, name, nullptr, &type,
-                              reinterpret_cast<LPBYTE>(&out), &size);
-    RegCloseKey(key);
-    return r == ERROR_SUCCESS && type == REG_DWORD;
+
+    backup.saved = true;
+    backup.existed = true;
+    return true;
 }
 
 static void writeDword(char const* path, char const* name, DWORD value) {
@@ -134,9 +165,9 @@ static void deleteValue(char const* path, char const* name) {
 }
 
 static void backupAndSet(RegBackup& backup, char const* path, char const* name, DWORD value) {
-    if (!backup.saved) {
-        backup.existed = readDword(path, name, backup.value);
-        backup.saved = true;
+    if (!captureDwordBackup(backup, path, name)) {
+        log::warn("RenderLite: could not safely back up registry value {}", name);
+        return;
     }
     writeDword(path, name, value);
 }
@@ -152,10 +183,12 @@ static void restoreReg(RegBackup& backup, char const* path, char const* name) {
 static std::string regRestoreLine(RegBackup const& backup, std::string const& psPath, char const* name) {
     if (!backup.saved) return "";
     if (backup.existed) {
-        return "Set-ItemProperty -Path '" + psPath + "' -Name " + name +
-               " -Value " + std::to_string(backup.value) + " -Type DWord\n";
+        return "Set-ItemProperty -LiteralPath " + powershellQuote(psPath) +
+               " -Name " + powershellQuote(name) +
+               " -Value " + std::to_string(backup.value) + "\n";
     }
-    return "Remove-ItemProperty -Path '" + psPath + "' -Name " + name +
+    return "Remove-ItemProperty -LiteralPath " + powershellQuote(psPath) +
+           " -Name " + powershellQuote(name) +
            " -ErrorAction SilentlyContinue\n";
 }
 
@@ -166,8 +199,11 @@ struct RegStringBackup {
     std::string value;
 };
 static RegStringBackup s_fullscreenBackup;
+static RegStringBackup s_gpuPreferenceBackup;
 static char const* kFullscreenPath =
     "Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
+static char const* kGpuPreferencePath =
+    "Software\\Microsoft\\DirectX\\UserGpuPreferences";
 
 static bool readStringValue(char const* path, char const* name, std::string& out) {
     HKEY key;
@@ -195,12 +231,71 @@ static void writeStringValue(char const* path, char const* name, std::string con
     }
 }
 
+static bool captureStringBackup(RegStringBackup& backup, char const* path, char const* name) {
+    if (backup.saved) return true;
+
+    HKEY key;
+    LONG opened = RegOpenKeyExA(HKEY_CURRENT_USER, path, 0, KEY_QUERY_VALUE, &key);
+    if (opened == ERROR_FILE_NOT_FOUND) {
+        backup.saved = true;
+        backup.existed = false;
+        return true;
+    }
+    if (opened != ERROR_SUCCESS) return false;
+
+    DWORD type = 0;
+    DWORD size = 0;
+    LONG queried = RegQueryValueExA(key, name, nullptr, &type, nullptr, &size);
+    if (queried == ERROR_FILE_NOT_FOUND) {
+        RegCloseKey(key);
+        backup.saved = true;
+        backup.existed = false;
+        return true;
+    }
+    if (queried != ERROR_SUCCESS || type != REG_SZ || size == 0) {
+        RegCloseKey(key);
+        return false;
+    }
+
+    std::vector<char> buffer(size + 1, '\0');
+    queried = RegQueryValueExA(
+        key, name, nullptr, &type,
+        reinterpret_cast<LPBYTE>(buffer.data()), &size
+    );
+    RegCloseKey(key);
+    if (queried != ERROR_SUCCESS || type != REG_SZ) return false;
+
+    backup.value.assign(buffer.data());
+    backup.saved = true;
+    backup.existed = true;
+    return true;
+}
+
+static void restoreStringBackup(RegStringBackup& backup, char const* path, char const* name) {
+    if (!backup.saved) return;
+    if (backup.existed) writeStringValue(path, name, backup.value);
+    else deleteValue(path, name);
+    backup.saved = false;
+}
+
+static std::string regStringRestoreLine(
+    RegStringBackup const& backup, std::string const& psPath, std::string const& name
+) {
+    if (!backup.saved) return "";
+    if (backup.existed) {
+        return "Set-ItemProperty -LiteralPath " + powershellQuote(psPath) +
+               " -Name " + powershellQuote(name) +
+               " -Value " + powershellQuote(backup.value) + "\n";
+    }
+    return "Remove-ItemProperty -LiteralPath " + powershellQuote(psPath) +
+           " -Name " + powershellQuote(name) +
+           " -ErrorAction SilentlyContinue\n";
+}
+
 static void backupAndSetFullscreen(char const* exe) {
-    if (!s_fullscreenBackup.saved) {
-        s_fullscreenBackup.existed = readStringValue(
-            kFullscreenPath, exe, s_fullscreenBackup.value
-        );
-        s_fullscreenBackup.saved = true;
+    if (!captureStringBackup(s_fullscreenBackup, kFullscreenPath, exe)) {
+        log::warn("RenderLite: could not safely back up the fullscreen optimization setting");
+        return;
     }
     std::string value = s_fullscreenBackup.existed ? s_fullscreenBackup.value : "";
     if (value.find("DISABLEDXMAXIMIZEDWINDOWEDMODE") == std::string::npos) {
@@ -211,10 +306,7 @@ static void backupAndSetFullscreen(char const* exe) {
 }
 
 static void restoreFullscreen(char const* exe) {
-    if (!s_fullscreenBackup.saved) return;
-    if (s_fullscreenBackup.existed) writeStringValue(kFullscreenPath, exe, s_fullscreenBackup.value);
-    else deleteValue(kFullscreenPath, exe);
-    s_fullscreenBackup.saved = false;
+    restoreStringBackup(s_fullscreenBackup, kFullscreenPath, exe);
 }
 
 static char const* kDvrConfigPath = "System\\GameConfigStore";
@@ -232,8 +324,7 @@ static RegBackup s_dvrCaptureBackup;
 
 static std::string s_originalPlan;
 static bool s_planChanged = false;
-static bool s_toastChanged = false;
-static DWORD s_originalToast = 1;
+static RegBackup s_toastBackup;
 static bool s_watcherStarted = false;
 
 static std::string restoreScriptPath() {
@@ -245,12 +336,13 @@ static std::string restoreScriptPath() {
 }
 
 static void startWatcher(std::string const& scriptPath) {
+    std::string quotedPath = powershellQuote(scriptPath);
     std::string cmd =
         "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
-        "-Command \"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
+        "-Command \\"Wait-Process -Id " + std::to_string(GetCurrentProcessId()) +
         " -ErrorAction SilentlyContinue; "
-        "Invoke-Expression (Get-Content -Raw -LiteralPath '" + scriptPath + "'); "
-        "Remove-Item -LiteralPath '" + scriptPath + "' -ErrorAction SilentlyContinue\"";
+        "Invoke-Expression (Get-Content -Raw -LiteralPath " + quotedPath + "); "
+        "Remove-Item -LiteralPath " + quotedPath + " -ErrorAction SilentlyContinue\\"";
 
     DWORD flagList[2] = {
         CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB,
@@ -264,7 +356,7 @@ static void startWatcher(std::string const& scriptPath) {
         si.wShowWindow = SW_HIDE;
         PROCESS_INFORMATION pi{};
         std::vector<char> buf(cmd.begin(), cmd.end());
-        buf.push_back('\0');
+        buf.push_back('\\0');
 
         if (CreateProcessA(nullptr, buf.data(), nullptr, nullptr, FALSE,
                            flags, nullptr, nullptr, &si, &pi)) {
@@ -282,34 +374,29 @@ static void updateRestoreScript() {
     if (s_planChanged && !s_originalPlan.empty()) {
         script += "powercfg /setactive " + s_originalPlan + "\n";
     }
-    if (s_toastChanged) {
-        script +=
-            "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications' "
-            "-Name ToastEnabled -Value " + std::to_string(s_originalToast) + " -Type DWord\n";
-    }
+    script += regRestoreLine(
+        s_toastBackup,
+        "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+        "ToastEnabled"
+    );
     script += regRestoreLine(s_dvrConfigBackup, "HKCU:\\System\\GameConfigStore", kDvrConfigName);
     script += regRestoreLine(s_dvrCaptureBackup,
                              "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
                              kDvrCaptureName);
 
 
-    if (s_fullscreenBackup.saved) {
-        char exePath[MAX_PATH] = {};
-        if (GetModuleFileNameA(nullptr, exePath, MAX_PATH)) {
-            if (s_fullscreenBackup.existed) {
-                std::string escaped = s_fullscreenBackup.value;
-                size_t pos = 0;
-                while ((pos = escaped.find("'", pos)) != std::string::npos) {
-                    escaped.insert(pos, "'");
-                    pos += 2;
-                }
-                script += "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers' -Name '" +
-                          std::string(exePath) + "' -Value '" + escaped + "' -Type String\\n";
-            } else {
-                script += "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers' -Name '" +
-                          std::string(exePath) + "' -ErrorAction SilentlyContinue\\n";
-            }
-        }
+    char exePath[MAX_PATH] = {};
+    if (GetModuleFileNameA(nullptr, exePath, MAX_PATH)) {
+        script += regStringRestoreLine(
+            s_fullscreenBackup,
+            "HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers",
+            exePath
+        );
+        script += regStringRestoreLine(
+            s_gpuPreferenceBackup,
+            "HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences",
+            exePath
+        );
     }
 
     std::string path = restoreScriptPath();
@@ -317,11 +404,23 @@ static void updateRestoreScript() {
 
     {
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        if (!file) {
+            log::warn("RenderLite: could not write the automatic restore script");
+            return;
+        }
         file << script;
+        file.close();
+        if (!file) {
+            log::warn("RenderLite: could not finish writing the automatic restore script");
+            return;
+        }
     }
 
     if (!s_watcherStarted && !script.empty()) {
         startWatcher(path);
+        if (!s_watcherStarted) {
+            log::warn("RenderLite: could not start the automatic restore watcher");
+        }
     }
 }
 
@@ -470,41 +569,13 @@ static void applyPowerPlan(std::string const& choice) {
 
 // ---------- Focus mode ----------
 
-static DWORD readToast() {
-    DWORD value = 1;
-    DWORD size = sizeof(value);
-    HKEY key;
-    if (RegOpenKeyExA(HKEY_CURRENT_USER,
-                      "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
-                      0, KEY_READ, &key) == ERROR_SUCCESS) {
-        RegQueryValueExA(key, "ToastEnabled", nullptr, nullptr,
-                         reinterpret_cast<LPBYTE>(&value), &size);
-        RegCloseKey(key);
-    }
-    return value;
-}
-
-static void writeToast(DWORD value) {
-    HKEY key;
-    if (RegCreateKeyExA(HKEY_CURRENT_USER,
-                        "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
-                        0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
-        RegSetValueExA(key, "ToastEnabled", 0, REG_DWORD,
-                       reinterpret_cast<BYTE const*>(&value), sizeof(value));
-        RegCloseKey(key);
-    }
-}
-
 static void applyFocusMode(bool on) {
+    static char const* kToastPath =
+        "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications";
     if (on) {
-        if (!s_toastChanged) {
-            s_originalToast = readToast();
-            s_toastChanged = true;
-        }
-        writeToast(0);
-    } else if (s_toastChanged) {
-        writeToast(s_originalToast);
-        s_toastChanged = false;
+        backupAndSet(s_toastBackup, kToastPath, "ToastEnabled", 0);
+    } else {
+        restoreReg(s_toastBackup, kToastPath, "ToastEnabled");
     }
     updateRestoreScript();
 }
@@ -534,27 +605,26 @@ static void applyFullscreenOptimization(std::string const& choice) {
 // ---------- GPU preference ----------
 
 static void applyGpuPreference(std::string const& choice) {
-    if (choice == "No change") return;
-
     char exe[MAX_PATH] = {};
     if (!GetModuleFileNameA(nullptr, exe, MAX_PATH)) return;
 
-    HKEY key;
-    if (RegCreateKeyExA(HKEY_CURRENT_USER,
-                        "Software\\Microsoft\\DirectX\\UserGpuPreferences",
-                        0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
+    if (choice == "No change") {
+        restoreStringBackup(s_gpuPreferenceBackup, kGpuPreferencePath, exe);
+        updateRestoreScript();
+        return;
+    }
+
+    if (!captureStringBackup(s_gpuPreferenceBackup, kGpuPreferencePath, exe)) {
+        log::warn("RenderLite: could not safely back up the GPU preference");
         return;
     }
 
     if (choice == "High performance GPU") {
-        char const* value = "GpuPreference=2;";
-        RegSetValueExA(key, exe, 0, REG_SZ,
-                       reinterpret_cast<BYTE const*>(value),
-                       static_cast<DWORD>(std::strlen(value) + 1));
+        writeStringValue(kGpuPreferencePath, exe, "GpuPreference=2;");
     } else if (choice == "Windows default") {
-        RegDeleteValueA(key, exe);
+        deleteValue(kGpuPreferencePath, exe);
     }
-    RegCloseKey(key);
+    updateRestoreScript();
 }
 
 // ---------- Dark window title bar ----------
