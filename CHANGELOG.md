@@ -1,9 +1,9 @@
 # RenderLite Changelog
 
 # v1.5.7
-* Fixed GPU preference restoration when the game closes or crashes
 * Fixed fullscreen optimization restore script formatting
-* Improved safe backup and restoration of Windows registry settings
+* Fixed registry restore commands and improved safe backup of Windows settings
+* Kept GPU preference persistent so it can take effect after a game restart
 
 # v1.5.6
 * Added fullscreen optimization control
