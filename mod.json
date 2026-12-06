@@ -41,12 +41,6 @@
         "Highest"
       ]
     },
-    "priority-boost": {
-      "name": "Disable priority boost",
-      "description": "Stops Windows from temporarily raising and lowering the priority of the game's threads, which keeps the timing more steady. On is the strongest setting.",
-      "type": "bool",
-      "default": true
-    },
     "throttling-mode": {
       "name": "Power throttling",
       "description": "Stops Windows from slowing the game down to save power. Most useful on laptops.\n\nStrongest: CPU and timer throttling off.\nOptions: Windows default (no change), CPU throttling off (medium), CPU and timer throttling off (strongest).",
@@ -102,6 +96,12 @@
         "Windows default",
         "Disable fullscreen optimizations"
       ]
+    },
+    "priority-boost": {
+      "name": "Disable priority boost",
+      "description": "Stops Windows from temporarily raising and lowering the priority of the game's threads, which keeps the timing more steady. On is the strongest setting.",
+      "type": "bool",
+      "default": true
     },
     "disable-game-dvr": {
       "name": "Turn off Game DVR",
