@@ -77,7 +77,7 @@
     },
     "gpu-preference": {
       "name": "GPU preference",
-      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override). The original preference is restored when the game closes.",
+      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override). The selected preference stays saved in Windows so it can take effect after a game restart.",
       "type": "string",
       "default": "No change",
       "one-of": [
