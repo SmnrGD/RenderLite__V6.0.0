@@ -1,5 +1,14 @@
 # RenderLite Changelog
 
+# v1.5.8
+* Removed experimental anti-crash exception handling to avoid continuing after an access violation
+* Made the restore command runner time-limited and non-blocking while collecting command output
+* Replaced dynamic PowerShell expression execution with direct script invocation
+* Preserved the previous GPU preference and restore it when Windows default is selected
+* Improved timer-resolution error handling
+* Replaced the detached title-bar thread with a joinable C++20 thread
+* Check power-plan activation results before registering restoration
+
 # v1.5.7
 * Fixed fullscreen optimization restore script formatting
 * Fixed registry restore commands and improved safe backup of Windows settings
