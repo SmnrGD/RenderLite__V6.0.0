@@ -5,7 +5,7 @@
   },
   "id": "kayttaja.renderlite",
   "name": "RenderLite",
-  "version": "v1.5.0",
+  "version": "v1.5.7",
   "developer": "SmnrGD",
   "description": "Performance toolkit for Geometry Dash: process and thread priority, fullscreen optimization control, automatic settings restore and more.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
@@ -21,7 +21,7 @@
     },
     "priority-level": {
       "name": "Process priority",
-      "description": "How much CPU time Windows gives the game.\n\nStrongest: High.\nOptions: Normal (default), Above normal (medium), High (strongest).",
+      "description": "How much CPU time Windows gives the game.\n\nStrongest: High.\nOptions: Normal, Above normal (medium), High (strongest, default).",
       "type": "string",
       "default": "High",
       "one-of": [
@@ -77,7 +77,7 @@
     },
     "gpu-preference": {
       "name": "GPU preference",
-      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override).",
+      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override). The original preference is restored when the game closes.",
       "type": "string",
       "default": "No change",
       "one-of": [
