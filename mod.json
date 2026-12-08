@@ -7,7 +7,7 @@
   "name": "RenderLite",
   "version": "v1.5.8",
   "developer": "SmnrGD",
-  "description": "Windows performance toolkit for Geometry Dash, including startup loading timing, shorter waits between loading steps, process and thread priority, and automatic settings restore.",
+  "description": "Windows performance toolkit for Geometry Dash, including shorter waits between loading steps, process and thread priority, and automatic settings restore.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
   "tags": [
     "performance",
@@ -122,7 +122,7 @@
     },
     "fast-loading": {
       "name": "Fast loading",
-      "description": "Uses a very short frame interval during startup to reduce idle time between scheduled loading steps. When enabled, RenderLite also writes the elapsed time from LoadingLayer initialization to the main menu to the Geode log, so startup runs can be compared. This measurement does not identify individual slow mods or asset operations. Works best with V-Sync off. Requires a game restart.",
+      "description": "Uses a very short frame interval during startup to reduce waiting between scheduled loading steps, including Geode loading steps that are advanced through the main-thread queue. It cannot make an individual mod initialization or asset-loading operation faster, so results depend on what is slowing startup down. Works best with V-Sync off. Requires a game restart.",
       "type": "bool",
       "default": true,
       "requires-restart": true
