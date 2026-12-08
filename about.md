@@ -21,7 +21,6 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 ## <cg>Other</c>
 
 - **Focus mode:** hides Windows notification pop-ups while you play. Off by default.
-- **Fast loading:** uses a very short frame interval to reduce waiting between scheduled startup steps. This can also reduce pauses between Geode's queued loading steps, but it cannot make an individual mod initialization or asset-loading operation faster. The actual improvement depends on what is limiting startup. <cy>Requires a game restart.</c>
 - **Dark window title bar:** makes the window's title bar dark instead of white in windowed mode. Off by default.
 
 ## <cy>Good to know</c>
@@ -29,5 +28,4 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 - These options do not guarantee higher FPS. They may improve frame pacing on some systems, but results vary.
 - **Automatic performance restore:** RenderLite restores temporary Windows changes when Geometry Dash closes, including after a crash. This includes fullscreen optimization, Game DVR values, notification settings and the power plan. Process and thread settings are automatically cleared by Windows when the game process exits. GPU preference is intentionally kept because Windows needs it before the next game launch; choose **Windows default** to remove the override.
 - The dark title bar only shows in windowed mode. In fullscreen and borderless mode there is no title bar to color.
-- Fast loading works best with V-Sync off. It can reduce idle time between scheduled loading steps, including Geode's main-thread loading steps, but it does not accelerate the work performed inside an individual step.
 - Focus mode only hides pop-ups. Windows does not let mods switch its Focus assist on.
