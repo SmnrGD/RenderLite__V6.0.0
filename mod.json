@@ -5,7 +5,7 @@
   },
   "id": "kayttaja.renderlite",
   "name": "RenderLite",
-  "version": "v1.5.8",
+  "version": "v1.5.9",
   "developer": "SmnrGD",
   "description": "Windows performance toolkit for Geometry Dash, including shorter waits between loading steps, process and thread priority, and automatic settings restore.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
