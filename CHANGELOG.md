@@ -1,5 +1,8 @@
 # RenderLite Changelog
 
+# v1.5.9
+* Removed the Fast loading feature and its setting
+
 # v1.5.8
 * Removed experimental anti-crash exception handling to avoid continuing after an access violation
 * Made the restore command runner time-limited and non-blocking while collecting command output
