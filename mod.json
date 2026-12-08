@@ -120,13 +120,6 @@
       "type": "bool",
       "default": false
     },
-    "fast-loading": {
-      "name": "Fast loading",
-      "description": "Uses a very short frame interval during startup to reduce waiting between scheduled loading steps, including Geode loading steps that are advanced through the main-thread queue. It cannot make an individual mod initialization or asset-loading operation faster, so results depend on what is slowing startup down. Works best with V-Sync off. Requires a game restart.",
-      "type": "bool",
-      "default": true,
-      "requires-restart": true
-    },
     "title-bar": {
       "name": "Dark window title bar",
       "description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
