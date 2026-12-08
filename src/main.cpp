@@ -724,53 +724,6 @@ static void applyTitleBar() {
 
 #endif // GEODE_IS_WINDOWS
 
-// ---------- Fast loading ----------
-// A shorter frame interval reduces idle time between scheduled loading steps.
-// It cannot make an individual asset load or mod initialization run faster.
-// Restore the normal interval when the main menu appears.
-
-static double s_originalInterval = 0.0;
-
-class $modify(FastLoadingLayer, LoadingLayer) {
-    bool init(bool fromReload) {
-#ifdef GEODE_IS_WINDOWS
-        rememberMainThread();
-#endif
-        if (Mod::get()->getSettingValue<bool>("fast-loading")) {
-            double interval = CCDirector::sharedDirector()->getAnimationInterval();
-            if (interval > 0.0) {
-                s_originalInterval = interval;
-                CCApplication::sharedApplication()->setAnimationInterval(1.0 / 1000.0);
-            }
-        }
-
-        bool result = LoadingLayer::init(fromReload);
-        if (!result && s_originalInterval > 0.0) {
-            CCApplication::sharedApplication()->setAnimationInterval(s_originalInterval);
-            s_originalInterval = 0.0;
-        }
-        return result;
-    }
-};
-
-class $modify(RLMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-
-        // Loading is done, so put the normal frame rate back
-        if (s_originalInterval > 0.0) {
-            CCApplication::sharedApplication()->setAnimationInterval(s_originalInterval);
-            s_originalInterval = 0.0;
-        }
-
-#ifdef GEODE_IS_WINDOWS
-        rememberMainThread();
-
-#endif
-        return true;
-    }
-};
-
 // ---------- Setup ----------
 
 $on_mod(Loaded) {
