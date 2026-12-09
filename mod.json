@@ -132,17 +132,6 @@
       "type": "bool",
       "default": false
     },
-    "game-mode": {
-      "name": "Windows Game Mode",
-      "description": "Enables or disables Windows Game Mode's automatic Game Bar settings. The previous registry values are restored when the game closes. Results vary by system.",
-      "type": "string",
-      "default": "No change",
-      "one-of": [
-        "No change",
-        "Enabled",
-        "Disabled"
-      ]
-    },
     "title-bar": {
       "name": "Dark window title bar",
       "description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
