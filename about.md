@@ -14,6 +14,7 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 - **Power throttling:** stops Windows from slowing the game down to save power. <cg>Strongest: CPU and timer throttling off.</c>
 - **Timer resolution:** more precise frame timing. <cg>Strongest: 1 ms.</c>
 - **Power plan:** switch between Balanced, High performance and Ultimate performance while you play. <cg>Strongest: Ultimate performance.</c> Your old plan comes back when the game closes.
+- **Hardware-Accelerated GPU Scheduling:** changes Windows HAGS with administrator permission. The setting is persistent and requires a Windows restart; results vary by system.
 - **GPU preference:** picks which graphics card the game uses. <cg>Strongest: High performance GPU.</c> The selected preference stays saved in Windows so it can take effect after a game restart. The previous GPU preference is restored when you choose Windows default. <cy>Requires a game restart.</c>
 - **Fullscreen optimization control:** lets you use Windows' default fullscreen optimizations or disable them for Geometry Dash. The original setting is restored when the game closes.
 - **Turn off Game DVR:** turns off Windows background game recording while you play. Off by default.
