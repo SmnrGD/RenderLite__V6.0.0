@@ -14,6 +14,7 @@
 
 #ifdef GEODE_IS_WINDOWS
 #include <Windows.h>
+#include <shellapi.h>
 #endif
 
 using namespace geode::prelude;
@@ -641,6 +642,119 @@ static void applyGpuPreference(std::string const& choice) {
         }
     }
 }
+
+// ---------- Hardware-Accelerated GPU Scheduling (HAGS) ----------
+// HAGS is a machine-wide Windows setting. It is intentionally persistent
+// and is not reverted when Geometry Dash closes.
+static char const* kHagsPath = "SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers";
+static char const* kHagsValueName = "HwSchMode";
+
+static bool readHagsBackup(bool& existed, DWORD& value) {
+    HKEY key = nullptr;
+    LONG opened = RegOpenKeyExA(
+        HKEY_LOCAL_MACHINE, kHagsPath, 0,
+        KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key
+    );
+    if (opened == ERROR_FILE_NOT_FOUND) {
+        existed = false;
+        value = 0;
+        return true;
+    }
+    if (opened != ERROR_SUCCESS) return false;
+
+    DWORD type = 0;
+    DWORD size = sizeof(value);
+    LONG queried = RegQueryValueExA(
+        key, kHagsValueName, nullptr, &type,
+        reinterpret_cast<LPBYTE>(&value), &size
+    );
+    RegCloseKey(key);
+
+    if (queried == ERROR_FILE_NOT_FOUND) {
+        existed = false;
+        value = 0;
+        return true;
+    }
+    if (queried != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(DWORD))
+        return false;
+
+    existed = true;
+    return true;
+}
+
+static bool runElevatedRegistryCommand(std::string const& arguments) {
+    SHELLEXECUTEINFOA info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = "runas";
+    info.lpFile = "reg.exe";
+    info.lpParameters = arguments.c_str();
+    info.nShow = SW_HIDE;
+
+    if (!ShellExecuteExA(&info)) {
+        log::warn("RenderLite: administrator permission was not granted for HAGS");
+        return false;
+    }
+
+    DWORD exitCode = ERROR_PROCESS_ABORTED;
+    WaitForSingleObject(info.hProcess, INFINITE);
+    bool gotExitCode = GetExitCodeProcess(info.hProcess, &exitCode);
+    CloseHandle(info.hProcess);
+    return gotExitCode && exitCode == 0;
+}
+
+static void applyHags(std::string const& choice) {
+    if (choice == "No change") return;
+
+    auto mod = Mod::get();
+    bool backupCaptured = mod->getSavedValue<bool>("hags-backup-captured", false);
+    bool backupExisted = mod->getSavedValue<bool>("hags-backup-existed", false);
+    int backupValue = mod->getSavedValue<int>("hags-backup-value", 0);
+
+    if (choice == "Enabled" || choice == "Disabled") {
+        if (!backupCaptured && !readHagsBackup(backupExisted, reinterpret_cast<DWORD&>(backupValue))) {
+            log::warn("RenderLite: could not read the original HAGS registry value");
+            return;
+        }
+
+        DWORD wanted = (choice == "Enabled") ? 2 : 1;
+        std::string args = std::string("add \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
+            + std::to_string(wanted) + " /f";
+        if (!runElevatedRegistryCommand(args)) {
+            log::warn("RenderLite: could not change Hardware-Accelerated GPU Scheduling");
+            return;
+        }
+
+        if (!backupCaptured) {
+            mod->setSavedValue<bool>("hags-backup-captured", true);
+            mod->setSavedValue<bool>("hags-backup-existed", backupExisted);
+            mod->setSavedValue<int>("hags-backup-value", backupValue);
+        }
+    } else if (choice == "Restore previous value") {
+        if (!backupCaptured) {
+            log::warn("RenderLite: no previous HAGS value has been saved yet");
+            return;
+        }
+
+        std::string args;
+        if (backupExisted) {
+            args = std::string("add \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
+                + std::to_string(backupValue) + " /f";
+        } else {
+            args = "delete \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /f";
+        }
+
+        if (!runElevatedRegistryCommand(args)) {
+            log::warn("RenderLite: could not restore the previous HAGS value");
+            return;
+        }
+
+        mod->setSavedValue<bool>("hags-backup-captured", false);
+        mod->setSavedValue<bool>("hags-backup-existed", false);
+        mod->setSavedValue<int>("hags-backup-value", 0);
+    }
+}
+
 // ---------- Dark window title bar ----------
 // A small background thread checks the window every two seconds. This keeps
 // the color applied when you switch between fullscreen and windowed mode.
