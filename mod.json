@@ -89,7 +89,7 @@
     },
     "hardware-accelerated-gpu-scheduling": {
       "name": "Hardware-Accelerated GPU Scheduling",
-      "description": "Enables or disables Windows HAGS. Requires compatible Windows, GPU and driver support, administrator permission, and a Windows restart. It may improve or worsen performance depending on the system. Restore previous value returns the registry setting to what it was before RenderLite first changed it.",
+      "description": "Enables or disables Windows HAGS. Requires compatible Windows, GPU and driver support, administrator permission, and a full Windows restart (restarting the game is not enough). It may improve or worsen performance depending on the system. Restore previous value returns the registry setting to what it was before RenderLite first changed it.",
       "type": "string",
       "default": "No change",
       "one-of": [
@@ -97,8 +97,7 @@
         "Enabled",
         "Disabled",
         "Restore previous value"
-      ],
-      "requires-restart": true
+      ]
     },
     "fullscreen-optimization": {
       "name": "Fullscreen optimization control",
