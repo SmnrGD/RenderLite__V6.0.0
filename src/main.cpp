@@ -779,6 +779,11 @@ static void applyHags(std::string const& choice) {
 
 static void applyTitleBar();
 
+static std::mutex s_titleMutex;
+static std::string s_titleMode = "Off";
+static HWND s_titleHwnd = nullptr;
+static std::string s_titleApplied;
+
 // ---------- Restore previous settings ----------
 
 static void restorePreviousSettings() {
@@ -859,11 +864,6 @@ static BOOL CALLBACK findGameWindow(HWND hwnd, LPARAM lParam) {
     if (!data->fallback) data->fallback = hwnd;
     return TRUE;
 }
-
-static std::mutex s_titleMutex;
-static std::string s_titleMode = "Off";
-static HWND s_titleHwnd = nullptr;
-static std::string s_titleApplied;
 
 static void applyTitleBar() {
     std::lock_guard<std::mutex> lock(s_titleMutex);
