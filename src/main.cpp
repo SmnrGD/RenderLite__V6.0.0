@@ -317,9 +317,6 @@ static char const* kDvrCaptureName = "AppCaptureEnabled";
 
 static RegBackup s_dvrConfigBackup;
 static RegBackup s_dvrCaptureBackup;
-static RegBackup s_gameModeAutoBackup;
-static RegBackup s_gameModeAllowBackup;
-static char const* kGameBarPath = "Software\\Microsoft\\GameBar";
 
 // ---------- Restore on exit ----------
 // A tiny hidden PowerShell process waits for the game to close (even after
@@ -386,12 +383,6 @@ static void updateRestoreScript() {
     script += regRestoreLine(s_dvrCaptureBackup,
                              "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
                              kDvrCaptureName);
-    script += regRestoreLine(s_gameModeAutoBackup,
-                             "HKCU:\\Software\\Microsoft\\GameBar",
-                             "AutoGameModeEnabled");
-    script += regRestoreLine(s_gameModeAllowBackup,
-                             "HKCU:\\Software\\Microsoft\\GameBar",
-                             "AllowAutoGameMode");
 
     char exePath[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, exePath, MAX_PATH)) {
@@ -594,20 +585,6 @@ static void applyFocusMode(bool on) {
     updateRestoreScript();
 }
 
-// ---------- Windows Game Mode ----------
-
-static void applyGameMode(std::string const& choice) {
-    if (choice == "Enabled" || choice == "Disabled") {
-        DWORD value = (choice == "Enabled") ? 1 : 0;
-        backupAndSet(s_gameModeAutoBackup, kGameBarPath, "AutoGameModeEnabled", value);
-        backupAndSet(s_gameModeAllowBackup, kGameBarPath, "AllowAutoGameMode", value);
-    } else if (choice == "No change") {
-        restoreReg(s_gameModeAutoBackup, kGameBarPath, "AutoGameModeEnabled");
-        restoreReg(s_gameModeAllowBackup, kGameBarPath, "AllowAutoGameMode");
-    }
-    updateRestoreScript();
-}
-
 // ---------- Game DVR ----------
 
 static void applyGameDvr(bool off) {
@@ -801,7 +778,6 @@ static void restorePreviousSettings() {
     mod->setSettingValue<std::string>("gpu-preference", "No change");
     mod->setSettingValue<std::string>("hardware-accelerated-gpu-scheduling", "No change");
     mod->setSettingValue<bool>("focus-mode", false);
-    mod->setSettingValue<std::string>("game-mode", "No change");
     mod->setSettingValue<bool>("disable-game-dvr", false);
     mod->setSettingValue<std::string>("fullscreen-optimization", "Windows default");
     mod->setSettingValue<std::string>("title-bar", "Off");
@@ -824,7 +800,6 @@ static void restorePreviousSettings() {
     applyTimer("Windows default");
     applyPowerPlan("No change");
     applyFocusMode(false);
-    applyGameMode("No change");
     applyGameDvr(false);
     applyFullscreenOptimization("Windows default");
 
@@ -950,7 +925,6 @@ $on_mod(Loaded) {
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
-    applyGameMode(mod->getSettingValue<std::string>("game-mode"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
     applyFullscreenOptimization(mod->getSettingValue<std::string>("fullscreen-optimization"));
@@ -976,9 +950,6 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
-    });
-    listenForSettingChanges<std::string>("game-mode", [](std::string value) {
-        applyGameMode(value);
     });
     listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
         applyGameDvr(value);
