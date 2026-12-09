@@ -5,7 +5,7 @@
   },
   "id": "kayttaja.renderlite",
   "name": "RenderLite",
-  "version": "v1.5.9",
+  "version": "v1.6.0",
   "developer": "SmnrGD",
   "description": "Windows performance toolkit for Geometry Dash, including shorter waits between loading steps, process and thread priority, and automatic settings restore.",
   "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
@@ -84,6 +84,19 @@
         "No change",
         "High performance GPU",
         "Windows default"
+      ],
+      "requires-restart": true
+    },
+    "hardware-accelerated-gpu-scheduling": {
+      "name": "Hardware-Accelerated GPU Scheduling",
+      "description": "Enables or disables Windows HAGS. Requires compatible Windows, GPU and driver support, administrator permission, and a Windows restart. It may improve or worsen performance depending on the system. Restore previous value returns the registry setting to what it was before RenderLite first changed it.",
+      "type": "string",
+      "default": "No change",
+      "one-of": [
+        "No change",
+        "Enabled",
+        "Disabled",
+        "Restore previous value"
       ],
       "requires-restart": true
     },
