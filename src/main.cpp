@@ -646,7 +646,7 @@ static void applyGpuPreference(std::string const& choice) {
 // ---------- Hardware-Accelerated GPU Scheduling (HAGS) ----------
 // HAGS is a machine-wide Windows setting. It is intentionally persistent
 // and is not reverted when Geometry Dash closes.
-static char const* kHagsPath = "SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers";
+static char const* kHagsPath = "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers";
 static char const* kHagsValueName = "HwSchMode";
 
 static bool readHagsBackup(bool& existed, DWORD& value) {
@@ -709,16 +709,16 @@ static void applyHags(std::string const& choice) {
     auto mod = Mod::get();
     bool backupCaptured = mod->getSavedValue<bool>("hags-backup-captured", false);
     bool backupExisted = mod->getSavedValue<bool>("hags-backup-existed", false);
-    int backupValue = mod->getSavedValue<int>("hags-backup-value", 0);
+    DWORD backupValue = static_cast<DWORD>(mod->getSavedValue<int>("hags-backup-value", 0));
 
     if (choice == "Enabled" || choice == "Disabled") {
-        if (!backupCaptured && !readHagsBackup(backupExisted, reinterpret_cast<DWORD&>(backupValue))) {
+        if (!backupCaptured && !readHagsBackup(backupExisted, backupValue)) {
             log::warn("RenderLite: could not read the original HAGS registry value");
             return;
         }
 
         DWORD wanted = (choice == "Enabled") ? 2 : 1;
-        std::string args = std::string("add \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
+        std::string args = std::string("add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
             + std::to_string(wanted) + " /f";
         if (!runElevatedRegistryCommand(args)) {
             log::warn("RenderLite: could not change Hardware-Accelerated GPU Scheduling");
@@ -728,7 +728,7 @@ static void applyHags(std::string const& choice) {
         if (!backupCaptured) {
             mod->setSavedValue<bool>("hags-backup-captured", true);
             mod->setSavedValue<bool>("hags-backup-existed", backupExisted);
-            mod->setSavedValue<int>("hags-backup-value", backupValue);
+            mod->setSavedValue<int>("hags-backup-value", static_cast<int>(backupValue));
         }
     } else if (choice == "Restore previous value") {
         if (!backupCaptured) {
@@ -738,10 +738,10 @@ static void applyHags(std::string const& choice) {
 
         std::string args;
         if (backupExisted) {
-            args = std::string("add \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
+            args = std::string("add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\" /v HwSchMode /t REG_DWORD /d ")
                 + std::to_string(backupValue) + " /f";
         } else {
-            args = "delete \"HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\GraphicsDrivers\" /v HwSchMode /f";
+            args = "delete \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\" /v HwSchMode /f";
         }
 
         if (!runElevatedRegistryCommand(args)) {
@@ -904,6 +904,10 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<std::string>("gpu-preference", [](std::string value) {
         applyGpuPreference(value);
+    });
+
+    listenForSettingChanges<std::string>("hardware-accelerated-gpu-scheduling", [](std::string value) {
+        applyHags(value);
     });
     listenForSettingChanges<std::string>("fullscreen-optimization", [](std::string value) {
         applyFullscreenOptimization(value);
