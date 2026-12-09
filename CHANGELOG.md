@@ -1,5 +1,8 @@
 # RenderLite Changelog
 
+# v1.6.0
+* Added Hardware-Accelerated GPU Scheduling control with administrator permission and previous-value restore
+
 # v1.5.9
 * Removed the Fast loading feature and its setting
 
