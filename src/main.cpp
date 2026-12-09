@@ -777,6 +777,8 @@ static void applyHags(std::string const& choice) {
     }
 }
 
+static void applyTitleBar();
+
 // ---------- Restore previous settings ----------
 
 static void restorePreviousSettings() {
@@ -791,6 +793,8 @@ static void restorePreviousSettings() {
 
     // Restore temporary Windows settings and make their UI values neutral.
     mod->setSettingValue<std::string>("power-plan", "No change");
+    mod->setSettingValue<std::string>("gpu-preference", "No change");
+    mod->setSettingValue<std::string>("hardware-accelerated-gpu-scheduling", "No change");
     mod->setSettingValue<bool>("focus-mode", false);
     mod->setSettingValue<std::string>("game-mode", "No change");
     mod->setSettingValue<bool>("disable-game-dvr", false);
