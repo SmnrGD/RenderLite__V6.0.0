@@ -1,7 +1,6 @@
 # RenderLite Changelog
 
 # v1.6.1
-* Added Windows Game Mode control to Other, with previous-value restore
 * Added a one-time Restore previous settings action
 * Clarified that Geode saves changed settings between launches and updates
 
