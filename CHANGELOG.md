@@ -1,5 +1,10 @@
 # RenderLite Changelog
 
+# v1.6.1
+* Added Windows Game Mode control to Other, with previous-value restore
+* Added a one-time Restore previous settings action
+* Clarified that Geode saves changed settings between launches and updates
+
 # v1.6.0
 * Added Hardware-Accelerated GPU Scheduling control with administrator permission and previous-value restore
 
