@@ -317,6 +317,9 @@ static char const* kDvrCaptureName = "AppCaptureEnabled";
 
 static RegBackup s_dvrConfigBackup;
 static RegBackup s_dvrCaptureBackup;
+static RegBackup s_gameModeAutoBackup;
+static RegBackup s_gameModeAllowBackup;
+static char const* kGameBarPath = "Software\\Microsoft\\GameBar";
 
 // ---------- Restore on exit ----------
 // A tiny hidden PowerShell process waits for the game to close (even after
@@ -383,7 +386,12 @@ static void updateRestoreScript() {
     script += regRestoreLine(s_dvrCaptureBackup,
                              "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
                              kDvrCaptureName);
-
+    script += regRestoreLine(s_gameModeAutoBackup,
+                             "HKCU:\\Software\\Microsoft\\GameBar",
+                             "AutoGameModeEnabled");
+    script += regRestoreLine(s_gameModeAllowBackup,
+                             "HKCU:\\Software\\Microsoft\\GameBar",
+                             "AllowAutoGameMode");
 
     char exePath[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, exePath, MAX_PATH)) {
@@ -586,6 +594,20 @@ static void applyFocusMode(bool on) {
     updateRestoreScript();
 }
 
+// ---------- Windows Game Mode ----------
+
+static void applyGameMode(std::string const& choice) {
+    if (choice == "Enabled" || choice == "Disabled") {
+        DWORD value = (choice == "Enabled") ? 1 : 0;
+        backupAndSet(s_gameModeAutoBackup, kGameBarPath, "AutoGameModeEnabled", value);
+        backupAndSet(s_gameModeAllowBackup, kGameBarPath, "AllowAutoGameMode", value);
+    } else if (choice == "No change") {
+        restoreReg(s_gameModeAutoBackup, kGameBarPath, "AutoGameModeEnabled");
+        restoreReg(s_gameModeAllowBackup, kGameBarPath, "AllowAutoGameMode");
+    }
+    updateRestoreScript();
+}
+
 // ---------- Game DVR ----------
 
 static void applyGameDvr(bool off) {
@@ -755,6 +777,57 @@ static void applyHags(std::string const& choice) {
     }
 }
 
+// ---------- Restore previous settings ----------
+
+static void restorePreviousSettings() {
+    auto mod = Mod::get();
+
+    // Return temporary process settings to neutral values.
+    mod->setSettingValue<std::string>("priority-level", "Normal");
+    mod->setSettingValue<std::string>("main-thread-priority", "Normal");
+    mod->setSettingValue<std::string>("throttling-mode", "Windows default");
+    mod->setSettingValue<std::string>("timer-resolution", "Windows default");
+    mod->setSettingValue<bool>("priority-boost", false);
+
+    // Restore temporary Windows settings and make their UI values neutral.
+    mod->setSettingValue<std::string>("power-plan", "No change");
+    mod->setSettingValue<bool>("focus-mode", false);
+    mod->setSettingValue<std::string>("game-mode", "No change");
+    mod->setSettingValue<bool>("disable-game-dvr", false);
+    mod->setSettingValue<std::string>("fullscreen-optimization", "Windows default");
+    mod->setSettingValue<std::string>("title-bar", "Off");
+
+    // GPU preference and HAGS are persistent Windows settings with saved backups.
+    if (mod->getSavedValue<bool>("gpu-preference-backup-captured", false)) {
+        applyGpuPreference("Windows default");
+    }
+    if (mod->getSavedValue<bool>("hags-backup-captured", false)) {
+        applyHags("Restore previous value");
+    }
+
+    // Ensure the active game process uses neutral values even if a setting
+    // change did not dispatch its listener.
+    applyPriority("Normal");
+    s_threadMode = "Normal";
+    applyMainThread();
+    applyPriorityBoost(false);
+    applyThrottling("Windows default");
+    applyTimer("Windows default");
+    applyPowerPlan("No change");
+    applyFocusMode(false);
+    applyGameMode("No change");
+    applyGameDvr(false);
+    applyFullscreenOptimization("Windows default");
+
+    {
+        std::lock_guard<std::mutex> lock(s_titleMutex);
+        s_titleMode = "Off";
+    }
+    applyTitleBar();
+    updateRestoreScript();
+    log::info("RenderLite: previous Windows and process settings restored");
+}
+
 // ---------- Dark window title bar ----------
 // A small background thread checks the window every two seconds. This keeps
 // the color applied when you switch between fullscreen and windowed mode.
@@ -873,6 +946,7 @@ $on_mod(Loaded) {
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
+    applyGameMode(mod->getSettingValue<std::string>("game-mode"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
     applyFullscreenOptimization(mod->getSettingValue<std::string>("fullscreen-optimization"));
@@ -899,6 +973,9 @@ $on_mod(Loaded) {
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
     });
+    listenForSettingChanges<std::string>("game-mode", [](std::string value) {
+        applyGameMode(value);
+    });
     listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
         applyGameDvr(value);
     });
@@ -911,6 +988,12 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<std::string>("fullscreen-optimization", [](std::string value) {
         applyFullscreenOptimization(value);
+    });
+    listenForSettingChanges<bool>("restore-previous-settings", [](bool value) {
+        if (value) {
+            restorePreviousSettings();
+            Mod::get()->setSettingValue<bool>("restore-previous-settings", false);
+        }
     });
 #endif
 }
