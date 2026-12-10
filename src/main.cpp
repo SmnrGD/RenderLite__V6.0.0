@@ -756,6 +756,15 @@ static void applyHags(std::string const& choice) {
 
 static void applyTitleBar();
 
+static void applyTaskbarVisibility(bool hide) {
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!taskbar) {
+        log::warn("RenderLite: Windows taskbar window was not found");
+        return;
+    }
+    ShowWindow(taskbar, hide ? SW_HIDE : SW_SHOW);
+}
+
 static std::mutex s_titleMutex;
 static std::string s_titleMode = "Off";
 static HWND s_titleHwnd = nullptr;
@@ -778,6 +787,7 @@ static void restorePreviousSettings() {
     mod->setSettingValue<std::string>("gpu-preference", "No change");
     mod->setSettingValue<std::string>("hardware-accelerated-gpu-scheduling", "No change");
     mod->setSettingValue<bool>("focus-mode", false);
+    mod->setSettingValue<bool>("hide-windows-taskbar", false);
     mod->setSettingValue<bool>("disable-game-dvr", false);
     mod->setSettingValue<std::string>("fullscreen-optimization", "Windows default");
     mod->setSettingValue<std::string>("title-bar", "Off");
@@ -800,6 +810,7 @@ static void restorePreviousSettings() {
     applyTimer("Windows default");
     applyPowerPlan("No change");
     applyFocusMode(false);
+    applyTaskbarVisibility(false);
     applyGameDvr(false);
     applyFullscreenOptimization("Windows default");
 
@@ -925,6 +936,7 @@ $on_mod(Loaded) {
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
+    applyTaskbarVisibility(mod->getSettingValue<bool>("hide-windows-taskbar"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
     applyFullscreenOptimization(mod->getSettingValue<std::string>("fullscreen-optimization"));
@@ -950,6 +962,9 @@ $on_mod(Loaded) {
     });
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
+    });
+    listenForSettingChanges<bool>("hide-windows-taskbar", [](bool value) {
+        applyTaskbarVisibility(value);
     });
     listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
         applyGameDvr(value);
