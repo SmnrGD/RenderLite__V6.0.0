@@ -1,5 +1,8 @@
 # RenderLite Changelog
 
+# v1.6.2
+* Added a Hide Windows taskbar toggle to the Other menu
+
 # v1.6.1
 * Added a one-time Restore previous settings action
 * Clarified that Geode saves changed settings between launches and updates
