@@ -1,153 +1,153 @@
 {
-  "geode": "6.0.0",
-  "gd": {
-    "win": "2.2091"
-  },
-  "id": "kayttaja.renderlite",
-  "name": "RenderLite",
-  "version": "v1.6.1",
-  "developer": "SmnrGD",
-  "description": "Windows performance toolkit for Geometry Dash, with process and thread controls and automatic settings restore.",
-  "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
-  "tags": [
-    "performance",
-    "utility",
-    "universal"
-  ],
-  "settings": {
-    "title-performance": {
-      "type": "title",
-      "name": "Performance"
+    "geode": "6.0.0",
+    "gd": {
+        "win": "2.2091"
     },
-    "priority-level": {
-      "name": "Process priority",
-      "description": "How much CPU time Windows gives the game.\n\nStrongest: High.\nOptions: Normal, Above normal (medium), High (strongest, default).",
-      "type": "string",
-      "default": "High",
-      "one-of": [
-        "Normal",
-        "Above normal",
-        "High"
-      ]
-    },
-    "main-thread-priority": {
-      "name": "Thread priority control",
-      "description": "Controls the priority of the game's main thread. A higher setting may help consistency on some systems, but Highest is not always faster. Options: Normal, Above normal, Highest.",
-      "type": "string",
-      "default": "Highest",
-      "one-of": [
-        "Normal",
-        "Above normal",
-        "Highest"
-      ]
-    },
-    "throttling-mode": {
-      "name": "Power throttling",
-      "description": "Stops Windows from slowing the game down to save power. Most useful on laptops.\n\nStrongest: CPU and timer throttling off.\nOptions: Windows default (no change), CPU throttling off (medium), CPU and timer throttling off (strongest).",
-      "type": "string",
-      "default": "CPU and timer throttling off",
-      "one-of": [
-        "Windows default",
-        "CPU throttling off",
-        "CPU and timer throttling off"
-      ]
-    },
-    "timer-resolution": {
-      "name": "Timer resolution",
-      "description": "How precisely Windows times frames, which can make frame pacing more even.\n\nStrongest: 1 ms.\nOptions: Windows default (about 15 ms), 2 ms (medium), 1 ms (strongest).",
-      "type": "string",
-      "default": "1 ms",
-      "one-of": [
-        "Windows default",
-        "2 ms",
-        "1 ms"
-      ]
-    },
-    "power-plan": {
-      "name": "Power plan",
-      "description": "Switches the Windows power plan while the game is running. Your old plan is restored when the game closes.\n\nStrongest: Ultimate performance (falls back to High performance if your PC does not have it).\nOptions: No change (default), Balanced, High performance, Ultimate performance (strongest).",
-      "type": "string",
-      "default": "No change",
-      "one-of": [
-        "No change",
-        "Balanced",
-        "High performance",
-        "Ultimate performance"
-      ]
-    },
-    "gpu-preference": {
-      "name": "GPU preference",
-      "description": "Tells Windows which graphics card the game should use. Mostly useful on laptops with two graphics cards. This setting requires a game restart.\n\nStrongest: High performance GPU.\nOptions: No change (default), High performance GPU (strongest), Windows default (removes the override). The selected preference stays saved in Windows so it can take effect after a game restart.",
-      "type": "string",
-      "default": "No change",
-      "one-of": [
-        "No change",
-        "High performance GPU",
-        "Windows default"
-      ],
-      "requires-restart": true
-    },
-    "hardware-accelerated-gpu-scheduling": {
-      "name": "Hardware-Accelerated GPU Scheduling",
-      "description": "Enables or disables Windows HAGS. Requires compatible Windows, GPU and driver support, administrator permission, and a full Windows restart (restarting the game is not enough). It may improve or worsen performance depending on the system. Restore previous value returns the registry setting to what it was before RenderLite first changed it.",
-      "type": "string",
-      "default": "No change",
-      "one-of": [
-        "No change",
-        "Enabled",
-        "Disabled",
-        "Restore previous value"
-      ]
-    },
-    "fullscreen-optimization": {
-      "name": "Fullscreen optimization control",
-      "description": "Uses Windows' default fullscreen optimizations or disables them for Geometry Dash. Results vary by system and may improve or worsen frame pacing. The original setting is restored when the game closes.",
-      "type": "string",
-      "default": "Windows default",
-      "one-of": [
-        "Windows default",
-        "Disable fullscreen optimizations"
-      ]
-    },
-    "priority-boost": {
-      "name": "Disable priority boost",
-      "description": "Stops Windows from temporarily raising and lowering the priority of the game's threads, which keeps the timing more steady. On is the strongest setting.",
-      "type": "bool",
-      "default": true
-    },
-    "disable-game-dvr": {
-      "name": "Turn off Game DVR",
-      "description": "Turns off Windows background game recording (Game DVR) while the game is running and puts it back when the game closes. Windows may only apply this fully the next time the game starts.",
-      "type": "bool",
-      "default": false,
-      "requires-restart": true
-    },
-    "title-other": {
-      "type": "title",
-      "name": "Other"
-    },
-    "focus-mode": {
-      "name": "Focus mode",
-      "description": "Turns off Windows notification pop-ups while the game is running and restores them when it closes. Windows itself does not let mods switch its Focus assist on, so this only hides the pop-ups.",
-      "type": "bool",
-      "default": false
-    },
-    "title-bar": {
-      "name": "Dark window title bar",
-      "description": "Makes the title bar of the game window dark instead of white when you play in windowed mode. It does nothing in fullscreen.\n\nStrongest: Pure black (Windows 11 only, Windows 10 shows Dark instead).\nOptions: Off (default, no change), Dark (medium), Pure black (strongest).",
-      "type": "string",
-      "default": "Off",
-      "one-of": [
-        "Off",
-        "Dark",
-        "Pure black"
-      ]
-    },
-    "restore-previous-settings": {
-      "name": "Restore previous settings",
-      "description": "One-time action: restores Windows values changed by RenderLite and returns performance controls to neutral values. Persistent GPU preference and HAGS changes are also restored when a saved previous value exists; administrator permission may be requested for HAGS.",
-      "type": "bool",
-      "default": false
+    "id": "kayttaja.renderlite",
+    "name": "RenderLite",
+    "version": "v1.6.1",
+    "developer": "SmnrGD",
+    "description": "Windows performance toolkit for Geometry Dash, with process and thread controls and automatic settings restore.",
+    "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
+    "tags": [
+        "performance",
+        "utility",
+        "universal"
+    ],
+    "settings": {
+        "title-performance": {
+            "type": "title",
+            "name": "Performance"
+        },
+        "priority-level": {
+            "name": "Process priority",
+            "description": "Sets the game's process priority in Windows.",
+            "type": "string",
+            "default": "High",
+            "one-of": [
+                "Normal",
+                "Above normal",
+                "High"
+            ]
+        },
+        "main-thread-priority": {
+            "name": "Thread priority control",
+            "description": "Sets the priority of the game's main thread.",
+            "type": "string",
+            "default": "Highest",
+            "one-of": [
+                "Normal",
+                "Above normal",
+                "Highest"
+            ]
+        },
+        "throttling-mode": {
+            "name": "Power throttling",
+            "description": "Controls Windows power throttling for the game. Turning it off may help performance, especially on laptops.",
+            "type": "string",
+            "default": "CPU and timer throttling off",
+            "one-of": [
+                "Windows default",
+                "CPU throttling off",
+                "CPU and timer throttling off"
+            ]
+        },
+        "timer-resolution": {
+            "name": "Timer resolution",
+            "description": "Changes Windows timer precision. Lower values may improve frame timing.",
+            "type": "string",
+            "default": "1 ms",
+            "one-of": [
+                "Windows default",
+                "2 ms",
+                "1 ms"
+            ]
+        },
+        "power-plan": {
+            "name": "Power plan",
+            "description": "Changes the Windows power plan while the game is running. Your previous plan is restored when the game closes.",
+            "type": "string",
+            "default": "No change",
+            "one-of": [
+                "No change",
+                "Balanced",
+                "High performance",
+                "Ultimate performance"
+            ]
+        },
+        "gpu-preference": {
+            "name": "GPU preference",
+            "description": "Choose which GPU Windows should use for Geometry Dash. Mainly useful on PCs with more than one GPU. Requires a game restart.",
+            "type": "string",
+            "default": "No change",
+            "one-of": [
+                "No change",
+                "High performance GPU",
+                "Windows default"
+            ],
+            "requires-restart": true
+        },
+        "hardware-accelerated-gpu-scheduling": {
+            "name": "Hardware-Accelerated GPU Scheduling",
+            "description": "Changes Windows GPU scheduling. Requires compatible hardware and drivers, administrator permission, and a Windows restart. Performance results vary.",
+            "type": "string",
+            "default": "No change",
+            "one-of": [
+                "No change",
+                "Enabled",
+                "Disabled",
+                "Restore previous value"
+            ]
+        },
+        "fullscreen-optimization": {
+            "name": "Fullscreen optimization control",
+            "description": "Controls Windows fullscreen optimizations for Geometry Dash. The result depends on your system.",
+            "type": "string",
+            "default": "Windows default",
+            "one-of": [
+                "Windows default",
+                "Disable fullscreen optimizations"
+            ]
+        },
+        "priority-boost": {
+            "name": "Disable priority boost",
+            "description": "Turns Windows priority boost for the game's threads on or off.",
+            "type": "bool",
+            "default": true
+        },
+        "disable-game-dvr": {
+            "name": "Turn off Game DVR",
+            "description": "Turns off Windows background game recording while the game is running. May require a game restart.",
+            "type": "bool",
+            "default": false,
+            "requires-restart": true
+        },
+        "title-other": {
+            "type": "title",
+            "name": "Other"
+        },
+        "focus-mode": {
+            "name": "Focus mode",
+            "description": "Hides Windows notification pop-ups while the game is running.",
+            "type": "bool",
+            "default": false
+        },
+        "title-bar": {
+            "name": "Dark window title bar",
+            "description": "Changes the game window's title bar color. Only affects windowed mode.",
+            "type": "string",
+            "default": "Off",
+            "one-of": [
+                "Off",
+                "Dark",
+                "Pure black"
+            ]
+        },
+        "restore-previous-settings": {
+            "name": "Restore previous settings",
+            "description": "Restores the Windows settings RenderLite changed and resets its performance options. HAGS may ask for administrator permission.",
+            "type": "bool",
+            "default": false
+        }
     }
-  }
 }
