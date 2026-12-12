@@ -2,6 +2,7 @@
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/LoadingLayer.hpp>
 
+#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <cwchar>
@@ -756,13 +757,55 @@ static void applyHags(std::string const& choice) {
 
 static void applyTitleBar();
 
-static void applyTaskbarVisibility(bool hide) {
+static std::atomic<bool> s_taskbarHideEnabled{false};
+
+static void setTaskbarVisible(bool visible) {
     HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!taskbar) {
         log::warn("RenderLite: Windows taskbar window was not found");
         return;
     }
-    ShowWindow(taskbar, hide ? SW_HIDE : SW_SHOW);
+    ShowWindow(taskbar, visible ? SW_SHOW : SW_HIDE);
+}
+
+static void applyTaskbarVisibility(bool hide) {
+    s_taskbarHideEnabled.store(hide);
+    // Turning the option off must always restore the taskbar immediately.
+    setTaskbarVisible(!hide);
+}
+
+// While Hide Windows taskbar is enabled, the Windows key temporarily reveals
+// the taskbar. It is hidden again two seconds after the most recent key press.
+static void startTaskbarWatcher() {
+    static std::jthread taskbarThread;
+    taskbarThread = std::jthread([](std::stop_token stopToken) {
+        bool wasWindowsKeyDown = false;
+        ULONGLONG hideAt = 0;
+
+        while (!stopToken.stop_requested()) {
+            bool enabled = s_taskbarHideEnabled.load();
+            bool windowsKeyDown =
+                (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 ||
+                (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+
+            if (!enabled) {
+                hideAt = 0;
+            } else {
+                if (windowsKeyDown && !wasWindowsKeyDown) {
+                    setTaskbarVisible(true);
+                    hideAt = GetTickCount64() + 2000;
+                }
+
+                if (hideAt != 0 && GetTickCount64() >= hideAt) {
+                    setTaskbarVisible(false);
+                    hideAt = 0;
+                }
+            }
+
+            wasWindowsKeyDown = windowsKeyDown;
+            Sleep(20);
+        }
+    });
 }
 
 static std::mutex s_titleMutex;
@@ -966,6 +1009,7 @@ $on_mod(Loaded) {
     listenForSettingChanges<bool>("hide-windows-taskbar", [](bool value) {
         applyTaskbarVisibility(value);
     });
+    startTaskbarWatcher();
     listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
         applyGameDvr(value);
     });
