@@ -5,7 +5,7 @@
     },
     "id": "kayttaja.renderlite",
     "name": "RenderLite",
-    "version": "v1.6.1",
+    "version": "v1.6.3",
     "developer": "SmnrGD",
     "description": "Windows performance toolkit for Geometry Dash, with process and thread controls and automatic settings restore.",
     "repository": "https://github.com/SmnrGD/RenderLite__V6.0.0",
@@ -146,12 +146,6 @@
         "restore-previous-settings": {
             "name": "Restore previous settings",
             "description": "Restores the Windows settings RenderLite changed and resets its performance options. HAGS may ask for administrator permission.",
-            "type": "bool",
-            "default": false
-        },
-        "hide-windows-taskbar": {
-            "name": "Hide Windows taskbar",
-            "description": "Hides the Windows taskbar. Turn this off to show it again. Restore previous settings also shows it.",
             "type": "bool",
             "default": false
         }
