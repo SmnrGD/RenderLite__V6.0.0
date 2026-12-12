@@ -757,57 +757,6 @@ static void applyHags(std::string const& choice) {
 
 static void applyTitleBar();
 
-static std::atomic<bool> s_taskbarHideEnabled{false};
-
-static void setTaskbarVisible(bool visible) {
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!taskbar) {
-        log::warn("RenderLite: Windows taskbar window was not found");
-        return;
-    }
-    ShowWindow(taskbar, visible ? SW_SHOW : SW_HIDE);
-}
-
-static void applyTaskbarVisibility(bool hide) {
-    s_taskbarHideEnabled.store(hide);
-    // Turning the option off must always restore the taskbar immediately.
-    setTaskbarVisible(!hide);
-}
-
-// While Hide Windows taskbar is enabled, the Windows key temporarily reveals
-// the taskbar. It is hidden again two seconds after the most recent key press.
-static void startTaskbarWatcher() {
-    static std::jthread taskbarThread;
-    taskbarThread = std::jthread([](std::stop_token stopToken) {
-        bool wasWindowsKeyDown = false;
-        ULONGLONG hideAt = 0;
-
-        while (!stopToken.stop_requested()) {
-            bool enabled = s_taskbarHideEnabled.load();
-            bool windowsKeyDown =
-                (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 ||
-                (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
-
-            if (!enabled) {
-                hideAt = 0;
-            } else {
-                if (windowsKeyDown && !wasWindowsKeyDown) {
-                    setTaskbarVisible(true);
-                    hideAt = GetTickCount64() + 2000;
-                }
-
-                if (hideAt != 0 && GetTickCount64() >= hideAt) {
-                    setTaskbarVisible(false);
-                    hideAt = 0;
-                }
-            }
-
-            wasWindowsKeyDown = windowsKeyDown;
-            Sleep(20);
-        }
-    });
-}
-
 static std::mutex s_titleMutex;
 static std::string s_titleMode = "Off";
 static HWND s_titleHwnd = nullptr;
@@ -830,7 +779,6 @@ static void restorePreviousSettings() {
     mod->setSettingValue<std::string>("gpu-preference", "No change");
     mod->setSettingValue<std::string>("hardware-accelerated-gpu-scheduling", "No change");
     mod->setSettingValue<bool>("focus-mode", false);
-    mod->setSettingValue<bool>("hide-windows-taskbar", false);
     mod->setSettingValue<bool>("disable-game-dvr", false);
     mod->setSettingValue<std::string>("fullscreen-optimization", "Windows default");
     mod->setSettingValue<std::string>("title-bar", "Off");
@@ -853,7 +801,6 @@ static void restorePreviousSettings() {
     applyTimer("Windows default");
     applyPowerPlan("No change");
     applyFocusMode(false);
-    applyTaskbarVisibility(false);
     applyGameDvr(false);
     applyFullscreenOptimization("Windows default");
 
@@ -979,7 +926,6 @@ $on_mod(Loaded) {
     applyTimer(mod->getSettingValue<std::string>("timer-resolution"));
     applyPowerPlan(mod->getSettingValue<std::string>("power-plan"));
     applyFocusMode(mod->getSettingValue<bool>("focus-mode"));
-    applyTaskbarVisibility(mod->getSettingValue<bool>("hide-windows-taskbar"));
     applyGameDvr(mod->getSettingValue<bool>("disable-game-dvr"));
     applyGpuPreference(mod->getSettingValue<std::string>("gpu-preference"));
     applyFullscreenOptimization(mod->getSettingValue<std::string>("fullscreen-optimization"));
@@ -1006,10 +952,6 @@ $on_mod(Loaded) {
     listenForSettingChanges<bool>("focus-mode", [](bool value) {
         applyFocusMode(value);
     });
-    listenForSettingChanges<bool>("hide-windows-taskbar", [](bool value) {
-        applyTaskbarVisibility(value);
-    });
-    startTaskbarWatcher();
     listenForSettingChanges<bool>("disable-game-dvr", [](bool value) {
         applyGameDvr(value);
     });
