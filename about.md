@@ -22,8 +22,8 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 ## <cg>Other</c>
 
 - **Focus mode:** hides Windows notification pop-ups while you play. Off by default.
-- **Restore previous settings:** restores Windows values changed by RenderLite and returns performance controls to neutral values. HAGS restoration may request administrator permission.
 - **Dark window title bar:** makes the window's title bar dark instead of white in windowed mode. Off by default.
+- **Restore previous settings:** restores Windows values changed by RenderLite and returns performance controls to neutral values. HAGS restoration may request administrator permission.
 
 ## <cy>Good to know</c>
 
@@ -32,4 +32,3 @@ Source and updates: [github.com/SmnrGD/RenderLite__V6.0.0](https://github.com/Sm
 - **Automatic performance restore:** RenderLite restores temporary Windows changes when Geometry Dash closes, including after a crash. This includes fullscreen optimization, Game DVR values, notification settings and the power plan. Process and thread settings are automatically cleared by Windows when the game process exits. GPU preference is intentionally kept because Windows needs it before the next game launch; choose **Windows default** to remove the override.
 - The dark title bar only shows in windowed mode. In fullscreen and borderless mode there is no title bar to color.
 - Focus mode only hides pop-ups. Windows does not let mods switch its Focus assist on.
-- Hide Windows taskbar hides the Windows taskbar until you turn the setting off or use Restore previous settings.
