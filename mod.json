@@ -21,7 +21,7 @@
         },
         "priority-level": {
             "name": "Process priority",
-            "description": "Sets the game's process priority in Windows.",
+            "description": "Sets how important Geometry Dash is to Windows.",
             "type": "string",
             "default": "High",
             "one-of": [
@@ -43,7 +43,7 @@
         },
         "throttling-mode": {
             "name": "Power throttling",
-            "description": "Controls Windows power throttling for the game. Turning it off may help performance, especially on laptops.",
+            "description": "Controls Windows power saving for the game. Turning it off may help on some PCs.",
             "type": "string",
             "default": "CPU and timer throttling off",
             "one-of": [
@@ -54,7 +54,7 @@
         },
         "timer-resolution": {
             "name": "Timer resolution",
-            "description": "Changes Windows timer precision. Lower values may improve frame timing.",
+            "description": "Changes Windows timer accuracy. This may affect frame timing.",
             "type": "string",
             "default": "1 ms",
             "one-of": [
@@ -65,7 +65,7 @@
         },
         "power-plan": {
             "name": "Power plan",
-            "description": "Changes the Windows power plan while the game is running. Your previous plan is restored when the game closes.",
+            "description": "Changes your Windows power plan while the game is open. Your old plan is restored when you close the game.",
             "type": "string",
             "default": "No change",
             "one-of": [
@@ -77,7 +77,7 @@
         },
         "gpu-preference": {
             "name": "GPU preference",
-            "description": "Choose which GPU Windows should use for Geometry Dash. Mainly useful on PCs with more than one GPU. Requires a game restart.",
+            "description": "Chooses which graphics card Geometry Dash uses. Useful if your PC has more than one GPU. Restart the game to apply.",
             "type": "string",
             "default": "No change",
             "one-of": [
@@ -89,7 +89,7 @@
         },
         "hardware-accelerated-gpu-scheduling": {
             "name": "Hardware-Accelerated GPU Scheduling",
-            "description": "Changes Windows GPU scheduling. Requires compatible hardware and drivers, administrator permission, and a Windows restart. Performance results vary.",
+            "description": "Changes Windows GPU scheduling. Needs supported hardware, administrator permission and a Windows restart. Results vary.",
             "type": "string",
             "default": "No change",
             "one-of": [
@@ -101,7 +101,7 @@
         },
         "fullscreen-optimization": {
             "name": "Fullscreen optimization control",
-            "description": "Controls Windows fullscreen optimizations for Geometry Dash. The result depends on your system.",
+            "description": "Choose whether Windows fullscreen optimizations are used for Geometry Dash.",
             "type": "string",
             "default": "Windows default",
             "one-of": [
@@ -117,7 +117,7 @@
         },
         "disable-game-dvr": {
             "name": "Turn off Game DVR",
-            "description": "Turns off Windows background game recording while the game is running. May require a game restart.",
+            "description": "Turns off Windows background game recording while the game is open. Restart the game if needed.",
             "type": "bool",
             "default": false,
             "requires-restart": true
@@ -128,13 +128,13 @@
         },
         "focus-mode": {
             "name": "Focus mode",
-            "description": "Hides Windows notification pop-ups while the game is running.",
+            "description": "Hides Windows notification pop-ups while the game is open.",
             "type": "bool",
             "default": false
         },
         "title-bar": {
             "name": "Dark window title bar",
-            "description": "Changes the game window's title bar color. Only affects windowed mode.",
+            "description": "Changes the game window's title bar color. Only works in windowed mode.",
             "type": "string",
             "default": "Off",
             "one-of": [
@@ -145,7 +145,7 @@
         },
         "restore-previous-settings": {
             "name": "Restore previous settings",
-            "description": "Restores the Windows settings RenderLite changed and resets its performance options. HAGS may ask for administrator permission.",
+            "description": "Restores the Windows settings changed by RenderLite and resets its performance options. HAGS may ask for administrator permission.",
             "type": "bool",
             "default": false
         }
