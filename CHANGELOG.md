@@ -1,5 +1,9 @@
 # RenderLite Changelog
 
+# v1.6.3
+* Removed Hide Windows taskbar
+* Moved Restore previous settings to the bottom of the Other menu
+
 # v1.6.2
 * Added a Hide Windows taskbar toggle to the Other menu
 
